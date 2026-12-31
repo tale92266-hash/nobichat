@@ -103,7 +103,7 @@ const server=http.createServer((req,res)=>{
    const from=d.from==='hi'?'hi':'en',to=d.to==='hi'?'hi':'en';if(from===to)return json(400,{ok:false,error:'Same language'});
    const q=encodeURIComponent(text);let done=false;
    const finish=(code,obj)=>{if(done)return;done=true;json(code,obj)};
-   const myMemory=()=>{https.get(`https://api.mymemory.translated.net/get?q=${q}&langpair=${from}|${to}`,{timeout:12000},r=>{
+   const myMemory=()=>{https.get(`https://api.mymemory.translated.net/get?q=${q}&langpair=${from}|${to}&de=tale92266@gmail.com`,{timeout:12000},r=>{
      let body='';r.on('data',c=>body+=c);r.on('end',()=>{try{const j=JSON.parse(body);
       const t=j.responseData&&j.responseData.translatedText;
       if(t&&!/QUERY LENGTH LIMIT|INVALID|NO QUERY|MYMEMORY WARNING|USAGELIMITS/i.test(t))return finish(200,{ok:true,translated:t});
