@@ -1,28 +1,90 @@
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
-const clients=new Set(),users=new Map(),sessions=new Map(),msgs=[],vanishMsgs=new Map();
-function send(res,obj){res.write(`data: ${JSON.stringify(obj)}\n\n`)}
-function broadcast(obj){for(const c of clients)send(c,obj)}
-function presence(){broadcast({type:'presence',users:[...users.values()]})}
-function deleteMsg(id){const i=msgs.findIndex(x=>x.id===id);if(i>=0)msgs.splice(i,1);clearTimeout(vanishMsgs.get(id));vanishMsgs.delete(id);broadcast({type:'vanish',id})}
-function auth(d){return sessions.get(d.sessionId)||null}
+const users=new Map(),sessions=new Map(),convs=new Map(),msgs=[],reactions=new Map(),reads=new Map(),typingMap=new Map(),clients=new Set();
+convs.set('room',{id:'room',type:'room',name:'Nobi Chat Room',members:[],created:Date.now()});
+const uid=()=>crypto.randomUUID();
+function pubUser(u){return{id:u.id,name:u.name,note:(u.note&&Date.now()-u.noteAt<864e5)?u.note:'',active:Date.now()-u.lastSeen<120000,lastSeen:u.lastSeen}}
+function convView(c,meId){const ms=msgs.filter(m=>m.convId===c.id&&!m.deleted);const last=ms[ms.length-1]||null;const rd=(reads.get(c.id)||{})[meId]||0;
+ const unread=ms.filter(m=>m.senderId!==meId&&m.time>rd).length;
+ const typ=Object.entries(typingMap.get(c.id)||{}).filter(([id,t])=>id!==meId&&Date.now()-t<4000).map(([id])=>users.get(id)?.name).filter(Boolean);
+ let name=c.name;if(c.type==='dm'){const o=c.members.find(id=>id!==meId);name=users.get(o)?.name||'Chat'}
+ return{id:c.id,type:c.type,name,members:c.members,unread,typing:typ,last:last?{text:last.heart?'❤️':last.poll?'📊 Poll':last.photo?'📷 Photo':last.text,time:last.time,senderId:last.senderId}:null,updated:last?last.time:c.created}}
+function msgView(m,meId){const r=reactions.get(m.id)||{};const counts={};let mine=null;for(const[u,e]of Object.entries(r)){counts[e]=(counts[e]||0)+1;if(u===meId)mine=e}
+ const rd=reads.get(m.convId)||{};const seenBy=Object.entries(rd).filter(([u,t])=>u!==m.senderId&&t>=m.time).map(([u])=>u);
+ return{...m,senderName:users.get(m.senderId)?.name||'?',reactions:counts,myReaction:mine,seenBy,
+ poll:m.poll?{question:m.poll.question,options:m.poll.options.map(o=>({text:o.text,votes:o.votes.length,mine:o.votes.includes(meId)}))}:null}}
+function state(meId){const myConvs=[...convs.values()].filter(c=>c.members.includes(meId));
+ return{me:pubUser(users.get(meId)),users:[...users.values()].map(pubUser),
+ convs:myConvs.map(c=>convView(c,meId)).sort((a,b)=>b.updated-a.updated),
+ messages:msgs.filter(m=>!m.deleted&&myConvs.some(c=>c.id===m.convId)).slice(-500).map(m=>msgView(m,meId))}}
+function sendSSE(c,obj){try{c.res.write(`data: ${JSON.stringify(obj)}\n\n`)}catch{}}
+function pushToMembers(convId){const c=convs.get(convId);if(!c)return;for(const cl of clients)if(c.members.includes(cl.userId))sendSSE(cl,{type:'state',state:state(cl.userId)})}
+function pushAll(){for(const cl of clients)sendSSE(cl,{type:'state',state:state(cl.userId)})}
+function auth(d){const id=sessions.get(d.sessionId);return id?users.get(id):null}
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://x');
- if(url.pathname==='/events'){res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache',Connection:'keep-alive'});clients.add(res);send(res,{type:'history',msgs:msgs.slice(-100)});send(res,{type:'presence',users:[...users.values()]});req.on('close',()=>clients.delete(res));return}
- if(req.method==='POST'){let b='';req.on('data',c=>b+=c);req.on('end',()=>{let d={};try{d=JSON.parse(b)}catch{}
+ if(url.pathname==='/events'){const sid=url.searchParams.get('sessionId');const me=auth({sessionId:sid});
+  res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache',Connection:'keep-alive'});
+  if(!me){res.end();return}const cl={res,userId:me.id};clients.add(cl);sendSSE(cl,{type:'state',state:state(me.id)});
+  const hb=setInterval(()=>sendSSE(cl,{type:'ping'}),25000);
+  req.on('close',()=>{clients.delete(cl);clearInterval(hb)});return}
+ if(req.method==='POST'&&url.pathname.startsWith('/api/')){let b='';req.on('data',c=>{b+=c;if(b.length>3e6)req.destroy()});req.on('end',()=>{
+  let d={};try{d=JSON.parse(b)}catch{}
   const json=(code,obj)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))};
-  if(url.pathname==='/join'){const name=String(d.name||'').trim().slice(0,30)||'Guest';const sessionId=crypto.randomUUID();const user={id:sessionId,name};sessions.set(sessionId,user);users.set(sessionId,user);presence();broadcast({type:'system',text:`${name} joined`});return json(200,{ok:true,sessionId,user})}
-  const s=auth(d);
-  if(url.pathname==='/leave'){if(s){users.delete(s.id);sessions.delete(s.id);presence()}return json(200,{ok:true})}
-  if(!s)return json(401,{ok:false,error:'invalid session'});
-  if(url.pathname==='/typing'){broadcast({type:'typing',name:s.name,on:!!d.on});return json(200,{ok:true})}
-  if(url.pathname==='/message'){const text=String(d.text||'').trim().slice(0,2000);if(!text)return json(400,{ok:false});const m={id:crypto.randomUUID(),name:s.name,text,time:Date.now(),edited:false,vanish:!!d.vanish};msgs.push(m);if(msgs.length>200)msgs.shift();if(m.vanish)vanishMsgs.set(m.id,setTimeout(()=>deleteMsg(m.id),10*60*1000));broadcast({type:'message',msg:m});return json(200,{ok:true,message:m})}
-  if(url.pathname==='/seen'){const m=msgs.find(x=>x.id===d.id);if(m&&m.vanish&&m.name!==s.name)deleteMsg(m.id);return json(200,{ok:true})}
-  if(url.pathname==='/vanish-all'){msgs.filter(m=>m.vanish&&m.name===s.name).forEach(m=>deleteMsg(m.id));return json(200,{ok:true})}
-  if(url.pathname==='/edit'){const m=msgs.find(x=>x.id===d.id);if(m&&m.vanish)return json(403,{ok:false,error:'vanish not editable'});if(!m)return json(404,{ok:false,error:'not found'});if(m.name!==s.name)return json(403,{ok:false,error:'not owner'});const text=String(d.text||'').trim().slice(0,2000);if(!text)return json(400,{ok:false});m.text=text;m.edited=true;broadcast({type:'edit',id:m.id,text:m.text,edited:true});return json(200,{ok:true,message:m})}
+  const p=url.pathname;
+  if(p==='/api/join'){const name=String(d.name||'').trim().slice(0,30);if(!name)return json(400,{ok:false,error:'Name required'});
+   if([...users.values()].some(u=>u.name.toLowerCase()===name.toLowerCase()))return json(409,{ok:false,error:'Name already taken, choose another'});
+   const user={id:uid(),name,note:'',noteAt:0,lastSeen:Date.now()};users.set(user.id,user);sessions.set(user.id,user.id);
+   convs.get('room').members.push(user.id);pushAll();return json(200,{ok:true,sessionId:user.id,state:state(user.id)})}
+  const me=auth(d);if(!me)return json(401,{ok:false,error:'invalid session'});me.lastSeen=Date.now();
+  if(p==='/api/state')return json(200,{ok:true,state:state(me.id)});
+  if(p==='/api/dm'){const other=users.get(d.userId);if(!other||other.id===me.id)return json(400,{ok:false});
+   let c=[...convs.values()].find(c=>c.type==='dm'&&c.members.includes(me.id)&&c.members.includes(other.id));
+   if(!c){c={id:uid(),type:'dm',name:'',members:[me.id,other.id],created:Date.now()};convs.set(c.id,c)}
+   pushAll();return json(200,{ok:true,convId:c.id,state:state(me.id)})}
+  if(p==='/api/group'){const ids=[...new Set((d.memberIds||[]).filter(id=>users.has(id)&&id!==me.id))];
+   if(!ids.length)return json(400,{ok:false,error:'Select at least one person'});
+   const c={id:uid(),type:'group',name:String(d.name||'').trim().slice(0,40)||'Group',members:[me.id,...ids],created:Date.now()};
+   convs.set(c.id,c);pushAll();return json(200,{ok:true,convId:c.id,state:state(me.id)})}
+  if(p==='/api/note'){me.note=String(d.text||'').trim().slice(0,60);me.noteAt=Date.now();pushAll();return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/rename'){const name=String(d.name||'').trim().slice(0,30);if(!name)return json(400,{ok:false});
+   if([...users.values()].some(u=>u.id!==me.id&&u.name.toLowerCase()===name.toLowerCase()))return json(409,{ok:false,error:'Name already taken'});
+   me.name=name;pushAll();return json(200,{ok:true,state:state(me.id)})}
+  const conv=convs.get(d.convId);
+  if(p==='/api/typing'){if(conv&&conv.members.includes(me.id)){const t=typingMap.get(conv.id)||{};if(d.on)t[me.id]=Date.now();else delete t[me.id];typingMap.set(conv.id,t);pushToMembers(conv.id)}return json(200,{ok:true})}
+  if(p==='/api/seen'){if(conv&&conv.members.includes(me.id)){const r=reads.get(conv.id)||{};r[me.id]=Date.now();reads.set(conv.id,r);
+    // vanish: dusre ke vanish messages seen hote hi gayab
+    let changed=false;for(const m of msgs)if(m.convId===conv.id&&m.vanish&&!m.deleted&&m.senderId!==me.id){m.deleted=true;changed=true}
+    pushToMembers(conv.id)}return json(200,{ok:true})}
+  if(p==='/api/send'){if(!conv||!conv.members.includes(me.id))return json(403,{ok:false});
+   const text=String(d.text||'').trim().slice(0,2000);const photo=typeof d.photo==='string'&&d.photo.startsWith('data:image/')&&d.photo.length<2e6?d.photo:null;
+   let poll=null;if(d.poll&&d.poll.question&&Array.isArray(d.poll.options)){const opts=d.poll.options.map(o=>String(o).trim().slice(0,60)).filter(Boolean).slice(0,6);
+    if(opts.length>=2)poll={question:String(d.poll.question).trim().slice(0,120),options:opts.map(t=>({text:t,votes:[]}))}}
+   if(!text&&!photo&&!d.heart&&!poll)return json(400,{ok:false});
+   let replyTo=null;if(d.replyToId){const rm=msgs.find(m=>m.id===d.replyToId&&m.convId===conv.id&&!m.deleted);
+    if(rm)replyTo={id:rm.id,name:users.get(rm.senderId)?.name||'?',text:rm.heart?'❤️':rm.photo?'📷 Photo':rm.text.slice(0,120)}}
+   const m={id:uid(),convId:conv.id,senderId:me.id,text,photo,heart:!!d.heart,replyTo,edited:false,vanish:!!d.vanish,poll,time:Date.now(),deleted:false};
+   msgs.push(m);if(msgs.length>2000)msgs.splice(0,msgs.length-2000);
+   if(m.vanish)setTimeout(()=>{if(!m.deleted){m.deleted=true;pushToMembers(conv.id)}},3600e3);
+   const r=reads.get(conv.id)||{};r[me.id]=Date.now();reads.set(conv.id,r);
+   pushToMembers(conv.id);return json(200,{ok:true,state:state(me.id)})}
+  const msg=msgs.find(m=>m.id===d.msgId&&!m.deleted);
+  if(p==='/api/react'){if(!msg)return json(404,{ok:false});const c=convs.get(msg.convId);if(!c.members.includes(me.id))return json(403,{ok:false});
+   const r=reactions.get(msg.id)||{};if(r[me.id]===d.emoji)delete r[me.id];else r[me.id]=String(d.emoji||'❤️').slice(0,4);
+   reactions.set(msg.id,r);pushToMembers(msg.convId);return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/edit'){if(!msg)return json(404,{ok:false});if(msg.senderId!==me.id)return json(403,{ok:false,error:'not owner'});
+   if(msg.vanish)return json(403,{ok:false,error:'Vanish message cannot be edited'});
+   const text=String(d.text||'').trim().slice(0,2000);if(!text)return json(400,{ok:false});
+   msg.text=text;msg.edited=true;pushToMembers(msg.convId);return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/delete'){if(!msg)return json(404,{ok:false});if(msg.senderId!==me.id)return json(403,{ok:false});
+   msg.deleted=true;pushToMembers(msg.convId);return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/poll-vote'){if(!msg||!msg.poll)return json(404,{ok:false});const i=+d.option;
+   if(!msg.poll.options[i])return json(400,{ok:false});
+   msg.poll.options.forEach(o=>o.votes=o.votes.filter(v=>v!==me.id));msg.poll.options[i].votes.push(me.id);
+   pushToMembers(msg.convId);return json(200,{ok:true,state:state(me.id)})}
   return json(404,{ok:false})});return}
  const file=url.pathname==='/'?'index.html':url.pathname.slice(1);
  const fp=path.join(__dirname,'public',file);
- if(!fp.startsWith(path.join(__dirname,'public'))||!fs.existsSync(fp)){res.writeHead(404);return res.end('Not found')}
- res.writeHead(200,{'Content-Type':file.endsWith('.html')?'text/html':'text/plain'});fs.createReadStream(fp).pipe(res);
+ if(!fp.startsWith(path.join(__dirname,'public'))||!fs.existsSync(fp)||fs.statSync(fp).isDirectory()){res.writeHead(404);return res.end('Not found')}
+ res.writeHead(200,{'Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':'text/plain'});fs.createReadStream(fp).pipe(res);
 });
-server.listen(process.env.PORT||3210,()=>console.log('Nobi Chat http://localhost:3210'));
+server.listen(process.env.PORT||3210,()=>console.log('Nobi Chat on',process.env.PORT||3210));

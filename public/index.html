@@ -1,53 +1,397 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nobi Chat</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Nobi Chat</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:#0f1115;color:#eef2ff;height:100dvh}
-.app{display:grid;grid-template-columns:300px 1fr;height:100dvh}
-.side{background:#171a21;border-right:1px solid #ffffff14;padding:20px}
-.logo{font-size:26px;font-weight:800;letter-spacing:-.5px}.logo span{color:#7c6cff}
-.sub{color:#93a0b8;font-size:13px;margin:4px 0 22px}
-.user{display:flex;gap:12px;align-items:center;padding:10px;border-radius:14px}.user:hover{background:#ffffff0d}
-.av{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#7c6cff,#00c2ff);display:grid;place-items:center;font-weight:700}
-.dot{width:9px;height:9px;background:#2ee66b;border-radius:50%;margin-left:auto}
-main{display:flex;flex-direction:column;min-width:0}
-header{padding:10px 22px;border-bottom:1px solid #ffffff14;display:flex;align-items:center;gap:12px;background:#171a21cc;backdrop-filter:blur(12px);min-height:64px}
-header b{font-size:17px}header small{color:#93a0b8;display:block}
-#msgs{flex:1;overflow:auto;padding:22px;display:flex;flex-direction:column;gap:10px}
-.row{display:flex}.row.me{justify-content:flex-end}
-.bubble{overflow-wrap:anywhere;max-width:min(620px,78%);padding:10px 14px;border-radius:16px;background:#1e222c;box-shadow:0 2px 10px #0003;line-height:1.45;animation:in .22s ease}
-.me .bubble{overflow-wrap:anywhere;background:linear-gradient(135deg,#6d5cff,#8b5cff);border-bottom-right-radius:6px}
-.row:not(.me) .bubble{overflow-wrap:anywhere;border-bottom-left-radius:6px}
-.name{font-size:12px;color:#aeb9d4;margin-bottom:3px}.time{font-size:11px;opacity:.65;text-align:right;margin-top:3px}
-@keyframes in{from{opacity:0;transform:translateY(6px)}}
-#typing{height:22px;padding:0 24px;color:#93a0b8;font-size:13px}
-form{display:flex;gap:10px;padding:14px 18px 20px}
-input{flex:1;background:#151f33;border:1px solid #ffffff1a;color:#fff;border-radius:999px;padding:14px 18px;font-size:15px;outline:none}
-input:focus{border-color:#7c6cff}
-button{background:linear-gradient(135deg,#7c6cff,#00c2ff);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:20px;cursor:pointer;transition:.15s;flex:none}button:active{transform:scale(.96)}
-.empty{margin:auto;text-align:center;color:#93a0b8}.empty div{font-size:52px}
-@media(max-width:720px){.app{grid-template-columns:1fr}.side{display:none}}
-#msgs::-webkit-scrollbar{width:6px}#msgs::-webkit-scrollbar-thumb{background:#2a2f3a;border-radius:99px}.time{font-variant-numeric:tabular-nums}form{padding-bottom:calc(20px + env(safe-area-inset-bottom))}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style></head><body>
-<div class="app"><aside class="side"><div class="logo">Nobi <span>Chat</span></div><div class="sub">Fast • Simple • Yours</div><div id="users"></div></aside>
-<main><header><div class="av">N</div><div><b>Nobi Chat</b><small id="status">Connecting…</small></div></header>
-<div id="msgs"><div class="empty"><div>💬</div><p>No messages yet. Say hello!</p></div></div><div id="typing"></div>
-<form id="f"><button id="vbtn" type="button" aria-label="Vanish mode" style="opacity:.4">👻</button><input id="t" placeholder="Type a message…" autocomplete="off"><button aria-label="Send">➤</button></form></main></div>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100dvh;background:#000;color:#f5f5f5;font-family:-apple-system,Inter,system-ui,sans-serif;overscroll-behavior:none}
+#app{max-width:520px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;background:#000;position:relative}
+button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
+.screen{display:none;flex-direction:column;height:100dvh;min-height:0}.screen.on{display:flex}
+/* Join */
+#join{align-items:center;justify-content:center;padding:28px;text-align:center;background:radial-gradient(600px 400px at 50% -10%,#3b1d5e,#000 65%)}
+.logo{width:92px;height:92px;border-radius:28px;background:linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5);display:grid;place-items:center;font-size:44px;margin-bottom:18px;box-shadow:0 12px 40px #d6297655}
+#join h1{font-size:34px;margin:0 0 6px;letter-spacing:-.5px}#join p{color:#a8a8a8;margin:0 0 28px;font-size:14px}
+#join input{width:100%;max-width:320px;background:#1c1c1e;border:1px solid #333;color:#fff;border-radius:12px;padding:15px 16px;font-size:16px;outline:none;text-align:center}
+#join input:focus{border-color:#d62976}
+.primary{width:100%;max-width:320px;margin-top:14px;background:linear-gradient(45deg,#fa7e1e,#d62976,#962fbf);color:#fff;border:0;border-radius:12px;padding:15px;font-size:16px;font-weight:700}
+.err{color:#ff5c5c;font-size:13px;min-height:18px;margin-top:10px}
+/* Headers */
+.hdr{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid #262626;flex:none;background:#000}
+.hdr h2{font-size:21px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{background:none;border:0;color:#fff;font-size:22px;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;flex:none}
+.search{margin:10px 16px 4px;background:#262626;border-radius:11px;display:flex;align-items:center;padding:0 12px;gap:8px;flex:none}
+.search input{flex:1;background:none;border:0;color:#fff;padding:11px 0;font-size:15px;outline:none;min-width:0}
+.scroll{flex:1;overflow-y:auto;min-height:0;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
+/* Notes */
+.notes{display:flex;gap:16px;padding:16px 16px 8px;overflow-x:auto;scrollbar-width:none;flex:none}.notes::-webkit-scrollbar{display:none}
+.note{text-align:center;width:72px;flex:none;cursor:pointer}
+.note .bubble-note{background:#262626;border-radius:14px;padding:7px 8px;font-size:11px;line-height:1.25;min-height:30px;display:flex;align-items:center;justify-content:center;word-break:break-word;position:relative;margin-bottom:6px}
+.note .bubble-note:after{content:'';position:absolute;bottom:-4px;left:16px;width:9px;height:9px;background:#262626;border-radius:50%}
+.avwrap{position:relative;width:62px;height:62px;margin:0 auto}
+.ring{width:62px;height:62px;border-radius:50%;padding:2.5px;background:linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf)}
+.ring.noring{background:#333}
+.av{width:100%;height:100%;border-radius:50%;background:linear-gradient(135deg,#6d5cff,#00c2ff);display:grid;place-items:center;font-weight:700;font-size:22px;border:2.5px solid #000;color:#fff}
+.dot{position:absolute;right:1px;bottom:1px;width:15px;height:15px;background:#2ee66b;border:2.5px solid #000;border-radius:50%}
+.note small{display:block;margin-top:5px;color:#dbdbdb;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sec{padding:14px 16px 6px;font-weight:700;font-size:15px;display:flex;justify-content:space-between}.sec span{color:#0095f6;font-size:13px;font-weight:600;cursor:pointer}
+/* Chat list */
+.row{display:flex;align-items:center;gap:13px;padding:9px 16px;cursor:pointer}.row:active{background:#141414}
+.row .avwrap{width:56px;height:56px;margin:0}.row .ring{width:56px;height:56px}.row .av{font-size:20px}
+.row .mid{flex:1;min-width:0}.row .nm{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .pv{font-size:13.5px;color:#a8a8a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.row.unread .nm{font-weight:700}.row.unread .pv{color:#fff;font-weight:600}
+.badge{background:#0095f6;color:#fff;font-size:11px;font-weight:700;min-width:20px;height:20px;border-radius:99px;display:grid;place-items:center;padding:0 6px;flex:none}
+.typing-txt{color:#2ee66b!important}
+.empty{padding:50px 30px;text-align:center;color:#a8a8a8}.empty div{font-size:54px;margin-bottom:12px}
+/* Bottom nav */
+.nav{display:flex;border-top:1px solid #262626;padding:6px 0 calc(6px + env(safe-area-inset-bottom));flex:none;background:#000}
+.nav button{flex:1;background:none;border:0;color:#8e8e8e;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px}
+.nav button b{font-size:22px;font-weight:400}.nav button.on{color:#fff}
+/* Thread */
+.thdr{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;border-bottom:1px solid #262626;flex:none}
+.thdr .avwrap{width:40px;height:40px;margin:0}.thdr .ring{width:40px;height:40px;padding:2px}.thdr .av{font-size:16px;border-width:2px}
+.thdr .who{flex:1;min-width:0;cursor:pointer}.thdr .who b{font-size:15.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thdr .who small{color:#a8a8a8;font-size:12px}
+#msgs{flex:1;overflow-y:auto;padding:14px 14px 8px;display:flex;flex-direction:column;gap:3px;min-height:0;scrollbar-width:none}
+#msgs::-webkit-scrollbar{display:none}
+.date{align-self:center;color:#8e8e8e;font-size:11.5px;font-weight:600;margin:14px 0 8px;text-transform:uppercase;letter-spacing:.4px}
+.mrow{display:flex;align-items:flex-end;gap:7px;margin-top:7px}.mrow.me{justify-content:flex-end}
+.mrow .mav{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#6d5cff,#00c2ff);display:grid;place-items:center;font-size:11px;font-weight:700;flex:none;color:#fff}
+.mrow.me .mav{display:none}
+.bub{max-width:74%;padding:9px 13px;border-radius:20px;background:#262626;font-size:15px;line-height:1.38;overflow-wrap:anywhere;position:relative;user-select:none;-webkit-user-select:none}
+.me .bub{background:linear-gradient(135deg,#7c3aed,#d62976);border-bottom-right-radius:6px}
+.mrow:not(.me) .bub{border-bottom-left-radius:6px}
+.bub img{max-width:100%;border-radius:14px;display:block}
+.bub.heart{background:none!important;font-size:52px;padding:2px 6px;animation:pop .3s ease}
+@keyframes pop{0%{transform:scale(.4)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+.bub.vanish{border:1px dashed #ffffff55}
+.sname{font-size:11.5px;color:#a8a8a8;margin:0 0 3px 34px}
+.quote{border-left:3px solid #ffffff88;padding:3px 8px;margin-bottom:6px;font-size:12.5px;opacity:.85;background:#ffffff14;border-radius:6px}
+.react-badge{position:absolute;bottom:-11px;left:8px;background:#262626;border:1px solid #000;border-radius:99px;font-size:12px;padding:1px 6px}
+.me .react-badge{left:auto;right:8px}
+.seen{align-self:flex-end;color:#8e8e8e;font-size:11.5px;margin:4px 4px 2px}
+.edited{font-size:10.5px;opacity:.65}
+.poll-q{font-weight:700;margin-bottom:8px}
+.poll-opt{display:block;width:100%;text-align:left;background:#ffffff1c;color:#fff;border:1px solid #ffffff33;border-radius:11px;padding:9px 11px;margin-top:6px;font-size:14px;position:relative;overflow:hidden}
+.poll-opt .fill{position:absolute;inset:0;background:#ffffff2b;width:0}
+.poll-opt span{position:relative;display:flex;justify-content:space-between;gap:10px}
+.replybar{display:none;align-items:center;gap:10px;padding:8px 16px;background:#141414;border-top:1px solid #262626;font-size:13px;color:#dbdbdb;flex:none}
+.replybar.on{display:flex}.replybar div{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.composer{display:flex;align-items:flex-end;gap:6px;padding:8px 10px calc(10px + env(safe-area-inset-bottom));flex:none}
+.cbar{flex:1;display:flex;align-items:flex-end;background:#000;border:1px solid #363636;border-radius:24px;padding:4px 6px;min-width:0}
+.cbar textarea{flex:1;background:none;border:0;color:#fff;font-size:15.5px;padding:8px 8px;outline:none;resize:none;max-height:110px;min-width:0}
+.cbtn{background:none;border:0;color:#fff;font-size:21px;width:38px;height:38px;display:grid;place-items:center;flex:none;border-radius:50%}
+.cbtn.von{color:#d62976}
+#sendBtn{color:#0095f6;font-weight:700;font-size:15px;width:auto;padding:0 10px;display:none}
+.emoji-panel{display:none;flex-wrap:wrap;gap:4px;padding:10px 14px;border-top:1px solid #262626;flex:none}
+.emoji-panel.on{display:flex}.emoji-panel button{background:none;border:0;font-size:25px;padding:5px}
+/* Sheets */
+.sheet-bg{position:fixed;inset:0;background:#000a;display:none;z-index:50;align-items:flex-end;justify-content:center}
+.sheet-bg.on{display:flex}
+.sheet{background:#1c1c1e;width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:14px 18px calc(20px + env(safe-area-inset-bottom));max-height:82dvh;overflow-y:auto;animation:up .25s ease}
+@keyframes up{from{transform:translateY(40px);opacity:.5}}
+.sheet h3{margin:4px 0 14px;font-size:17px}
+.react-row{display:flex;justify-content:space-around;margin-bottom:10px}
+.react-row button{background:#262626;border:0;border-radius:50%;width:48px;height:48px;font-size:23px}
+.act{display:block;width:100%;text-align:left;background:none;border:0;color:#fff;font-size:15.5px;padding:14px 4px;border-top:1px solid #2c2c2e}
+.act.red{color:#ff5c5c}
+.sheet input[type=text]{width:100%;background:#262626;border:1px solid #363636;color:#fff;border-radius:11px;padding:13px 14px;font-size:15px;outline:none;margin-bottom:10px}
+.check{width:24px;height:24px;border-radius:50%;border:2px solid #555;display:grid;place-items:center;color:#fff;font-size:13px;flex:none}
+.check.on{background:#0095f6;border-color:#0095f6}
+/* Profile */
+.prof{padding:24px 20px;text-align:center}
+.prof .avwrap{width:96px;height:96px}.prof .ring{width:96px;height:96px}.prof .av{font-size:36px}
+.stats{display:flex;justify-content:center;gap:44px;margin:20px 0}.stats div b{display:block;font-size:18px}.stats div span{color:#a8a8a8;font-size:13px}
+.pbtn{display:block;width:100%;background:#262626;color:#fff;border:0;border-radius:11px;padding:13px;font-size:15px;font-weight:600;margin-top:10px}
+.pbtn.red{color:#ff5c5c}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:#262626;color:#fff;padding:11px 18px;border-radius:99px;font-size:13.5px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:88vw;text-align:center}
+#toast.on{opacity:1;transform:translateX(-50%)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><div id="app">
+<!-- JOIN -->
+<section class="screen on" id="scr-join"><div id="join" style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1">
+<div class="logo">💬</div><h1>Nobi Chat</h1><p>Chat with your people, Instagram style.</p>
+<input id="joinName" placeholder="Your name" maxlength="30" autocomplete="off">
+<button class="primary" id="joinBtn">Join Nobi Chat</button><div class="err" id="joinErr"></div></div></section>
+<!-- INBOX -->
+<section class="screen" id="scr-inbox">
+<div class="hdr"><h2 id="myNameHdr">Nobi Chat</h2><button class="iconbtn" id="composeBtn" aria-label="New message">✎</button></div>
+<div class="search">🔍<input id="inboxSearch" placeholder="Search"></div>
+<div class="notes" id="notesRow"></div>
+<div class="sec">Messages <span id="reqBtn">Requests</span></div>
+<div class="scroll" id="chatList"></div>
+<nav class="nav"><button class="on" data-nav="inbox"><b>💬</b>Chats</button><button data-nav="people"><b>👥</b>People</button><button data-nav="profile"><b>👤</b>Profile</button></nav>
+</section>
+<!-- PEOPLE -->
+<section class="screen" id="scr-people">
+<div class="hdr"><h2>People</h2><button class="iconbtn" id="composeBtn2" aria-label="New message">✎</button></div>
+<div class="search">🔍<input id="peopleSearch" placeholder="Search people"></div>
+<div class="scroll" id="peopleList"></div>
+<nav class="nav"><button data-nav="inbox"><b>💬</b>Chats</button><button class="on" data-nav="people"><b>👥</b>People</button><button data-nav="profile"><b>👤</b>Profile</button></nav>
+</section>
+<!-- PROFILE -->
+<section class="screen" id="scr-profile">
+<div class="hdr"><h2>Profile</h2></div>
+<div class="scroll"><div class="prof">
+<div class="avwrap"><div class="ring"><div class="av" id="profAv">S</div></div></div>
+<h2 id="profName" style="margin:14px 0 2px"></h2><div id="profNote" style="color:#a8a8a8;font-size:13.5px"></div>
+<div class="stats"><div><b id="stChats">0</b><span>Chats</span></div><div><b id="stPeople">0</b><span>People</span></div></div>
+<button class="pbtn" id="editNameBtn">Edit name</button>
+<button class="pbtn" id="shareNoteBtn">Share a note</button>
+<button class="pbtn red" id="logoutBtn">Log out</button>
+<p style="color:#666;font-size:12px;margin-top:22px;line-height:1.5">Nobi Chat — messages live on the server while it runs.<br>Voice/video calls are not available yet.</p>
+</div></div>
+<nav class="nav"><button data-nav="inbox"><b>💬</b>Chats</button><button data-nav="people"><b>👥</b>People</button><button class="on" data-nav="profile"><b>👤</b>Profile</button></nav>
+</section>
+<!-- THREAD -->
+<section class="screen" id="scr-thread">
+<div class="thdr"><button class="iconbtn" id="backBtn" aria-label="Back">‹</button>
+<div class="avwrap"><div class="ring" id="thRing"><div class="av" id="thAv">N</div></div><div class="dot" id="thDot" style="display:none"></div></div>
+<div class="who" id="thWho"><b id="thName">Chat</b><small id="thStatus"></small></div>
+<button class="iconbtn" id="callBtn" aria-label="Voice call">📞</button>
+<button class="iconbtn" id="videoBtn" aria-label="Video call">🎥</button></div>
+<div id="msgs"></div>
+<div class="replybar" id="replyBar"><div id="replyTxt"></div><button class="iconbtn" id="replyCancel">✕</button></div>
+<div class="emoji-panel" id="emojiPanel"></div>
+<div class="composer"><div class="cbar">
+<button class="cbtn" id="camBtn" aria-label="Camera">📷</button>
+<textarea id="msgInput" rows="1" placeholder="Message..." maxlength="2000"></textarea>
+<button class="cbtn" id="micBtn" aria-label="Voice note">🎤</button>
+<button class="cbtn" id="galBtn" aria-label="Gallery">🖼️</button>
+<button class="cbtn" id="emojiBtn" aria-label="Emoji">😊</button>
+<button class="cbtn" id="heartBtn" aria-label="Send heart">❤️</button>
+<button class="cbtn" id="sendBtn">Send</button>
+</div></div>
+<input type="file" id="fileInput" accept="image/*" hidden>
+</section>
+</div>
+<div class="sheet-bg" id="sheetBg"><div class="sheet" id="sheetBox"></div></div>
+<div id="toast"></div>
 <script>
-const name=localStorage.name||prompt('Your name','Sam')||'Sam';localStorage.name=name;
-let sessionId=null;const msgs=document.getElementById('msgs'),t=document.getElementById('t');
-const post=(p,d)=>fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
-post('/join',{name}).then(r=>r.json()).then(j=>{sessionId=j.sessionId});addEventListener('beforeunload',()=>navigator.sendBeacon('/vanish-all',JSON.stringify({sessionId}));navigator.sendBeacon('/leave',JSON.stringify({sessionId})));
-function add(m){document.querySelector('.empty')?.remove();const r=document.createElement('div');r.className='row'+(m.name===name?' me':'');
-r.dataset.mid=m.id;r.innerHTML=`<div class="bubble"><div class="name"></div><div class="txt"></div><div class="time">${new Date(m.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}<span class="edited">${m.edited?' · Edited':''}</span>${m.name===name?' <button class="edit-btn" style="width:auto;height:auto;background:none;font-size:11px;padding:0">edit</button>':''}</div></div>`;const btn=r.querySelector('.edit-btn');if(btn)btn.onclick=()=>{const t2=prompt('Edit message',m.text);if(t2&&t2.trim()&&t2!==m.text)post('/edit',{sessionId,id:m.id,text:t2.trim()})};
-if(m.vanish){r.querySelector('.bubble').style.border='1px dashed #ffffff66';if(m.name!==name)post('/seen',{sessionId,id:m.id})}r.querySelector('.name').textContent=(m.vanish?'👻 ':'')+m.name;r.querySelector('.txt').textContent=m.text;const near=msgs.scrollHeight-msgs.scrollTop-msgs.clientHeight<160;msgs.append(r);if(near||m.name===name)msgs.scrollTop=msgs.scrollHeight}
-const es=new EventSource('/events');
-es.onopen=()=>status.textContent='Online';
-es.onmessage=e=>{const d=JSON.parse(e.data);
- if(d.type==='history')d.msgs.forEach(add);
- if(d.type==='message')add(d.msg);
- if(d.type==='edit'){const w=document.querySelector(`[data-mid="${d.id}"]`);if(w){w.querySelector('.txt').textContent=d.text;w.querySelector('.edited').textContent=' · Edited'}}
- if(d.type==='presence'){users.innerHTML=d.users.map(u=>`<div class="user"><div class="av">${u.name[0].toUpperCase()}</div><div>${u.name}</div><div class="dot"></div></div>`).join('');status.textContent=d.users.length+' online'}
- if(d.type==='vanish')document.querySelector(`[data-mid="${d.id}"]`)?.remove();
- if(d.type==='typing'&&d.name!==name)typing.textContent=d.on?d.name+' is typing…':''};
-let vanish=false;vbtn.onclick=()=>{vanish=!vanish;vbtn.style.opacity=vanish?'1':'.4'};let tt;t.oninput=()=>{post('/typing',{sessionId,on:true});clearTimeout(tt);tt=setTimeout(()=>post('/typing',{sessionId,on:false}),1200)};
-f.onsubmit=e=>{e.preventDefault();if(!t.value.trim())return;post('/message',{sessionId,text:t.value,vanish});t.value='';post('/typing',{sessionId,on:false})};
-</script></body></html>
+const $=id=>document.getElementById(id);
+let S=null,sessionId=localStorage.nobiSession||null,curConv=null,replyTo=null,vanish=false,es=null,lastMsgCount=0;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const initial=n=>(n||'?').trim()[0]?.toUpperCase()||'?';
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),2600)}
+async function api(p,d={}){const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId,...d})});
+ const j=await r.json().catch(()=>({ok:false}));if(j.state)applyState(j.state);return j}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));$(id).classList.add('on')}
+function fmtTime(t){const d=new Date(t),now=new Date();const same=d.toDateString()===now.toDateString();
+ if(same)return d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+ if(now-d<7*864e5)return d.toLocaleDateString([],{weekday:'short'});
+ return d.toLocaleDateString([],{day:'numeric',month:'short'})}
+function applyState(st){S=st;renderInbox();renderPeople();renderProfile();if(curConv)renderThread(false)}
+function connectSSE(){if(es)es.close();es=new EventSource('/events?sessionId='+encodeURIComponent(sessionId));
+ es.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==='state')applyState(d.state)}}
+async function boot(){if(sessionId){const j=await api('/api/state');if(j.ok){show('scr-inbox');connectSSE();return}sessionId=null;localStorage.removeItem('nobiSession')}show('scr-join')}
+$('joinBtn').onclick=async()=>{const name=$('joinName').value.trim();if(!name){$('joinErr').textContent='Naam daalo pehle';return}
+ const r=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});
+ const j=await r.json();if(!j.ok){$('joinErr').textContent=j.error||'Join failed';return}
+ sessionId=j.sessionId;localStorage.nobiSession=sessionId;applyState(j.state);show('scr-inbox');connectSSE()};
+$('joinName').addEventListener('keydown',e=>{if(e.key==='Enter')$('joinBtn').click()});
+document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{curConv=null;show('scr-'+b.dataset.nav)});
+/* ---------- Inbox ---------- */
+function userById(id){return S?.users.find(u=>u.id===id)}
+function renderInbox(){if(!S)return;$('myNameHdr').textContent=S.me.name;
+ const q=($('inboxSearch').value||'').toLowerCase();
+ // Notes row: apna note pehle, phir doston ke notes
+ const noted=S.users.filter(u=>u.id!==S.me.id&&u.note);
+ $('notesRow').innerHTML=`<div class="note" id="myNote"><div class="bubble-note">${esc(S.me.note||'Share a note')}</div>
+  <div class="avwrap"><div class="ring noring"><div class="av">${initial(S.me.name)}</div></div><div class="dot"></div></div><small>Your note</small></div>`
+  +noted.map(u=>`<div class="note" data-note-user="${u.id}"><div class="bubble-note">${esc(u.note)}</div>
+  <div class="avwrap"><div class="ring"><div class="av">${initial(u.name)}</div></div>${u.active?'<div class="dot"></div>':''}</div><small>${esc(u.name)}</small></div>`).join('');
+ $('myNote').onclick=shareNote;
+ document.querySelectorAll('[data-note-user]').forEach(el=>el.onclick=()=>openDM(el.dataset.noteUser));
+ const convs=S.convs.filter(c=>!q||c.name.toLowerCase().includes(q));
+ $('chatList').innerHTML=convs.length?convs.map(c=>{
+  const other=c.type==='dm'?userById(c.members.find(id=>id!==S.me.id)):null;
+  const active=other?other.active:c.type==='room';
+  const pv=c.typing.length?`<span class="typing-txt">typing...</span>`
+   :c.last?esc((c.last.senderId===S.me.id?'You: ':'')+c.last.text)+(c.last?' · '+fmtTime(c.last.time):'')
+   :'Say hello 👋';
+  return`<div class="row ${c.unread?'unread':''}" data-conv="${c.id}">
+   <div class="avwrap"><div class="ring ${active?'':'noring'}"><div class="av">${c.type==='room'?'💬':c.type==='group'?'👥':initial(c.name)}</div></div>${active?'<div class="dot"></div>':''}</div>
+   <div class="mid"><div class="nm">${esc(c.name)}</div><div class="pv">${pv}</div></div>
+   ${c.unread?`<div class="badge">${c.unread}</div>`:''}</div>`}).join('')
+  :`<div class="empty"><div>💬</div>No chats found.<br>Tap ✎ to start one.</div>`;
+ document.querySelectorAll('[data-conv]').forEach(el=>el.onclick=()=>openConv(el.dataset.conv));
+}
+$('inboxSearch').oninput=renderInbox;
+$('reqBtn').onclick=()=>toast('No message requests');
+/* ---------- People ---------- */
+function renderPeople(){if(!S)return;const q=($('peopleSearch').value||'').toLowerCase();
+ const list=S.users.filter(u=>u.id!==S.me.id&&(!q||u.name.toLowerCase().includes(q)))
+  .sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name));
+ $('peopleList').innerHTML=(list.length?`<div class="sec">Active now</div>`:'')+ (list.length?list.map(u=>`
+  <div class="row" data-person="${u.id}"><div class="avwrap"><div class="ring ${u.active?'':'noring'}"><div class="av">${initial(u.name)}</div></div>${u.active?'<div class="dot"></div>':''}</div>
+  <div class="mid"><div class="nm">${esc(u.name)}</div><div class="pv">${u.note?esc(u.note):u.active?'Active now':'Active '+fmtTime(u.lastSeen)}</div></div>
+  <button class="pbtn" style="width:auto;margin:0;padding:9px 16px" data-msg="${u.id}">Message</button></div>`).join('')
+  :`<div class="empty"><div>👥</div>No one else is here yet.<br>Share the link with your people!</div>`);
+ document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=e=>{e.stopPropagation();openDM(b.dataset.msg)});
+ document.querySelectorAll('[data-person]').forEach(el=>el.onclick=()=>openDM(el.dataset.person));
+}
+$('peopleSearch').oninput=renderPeople;
+/* ---------- Profile ---------- */
+function renderProfile(){if(!S)return;$('profAv').textContent=initial(S.me.name);$('profName').textContent=S.me.name;
+ $('profNote').textContent=S.me.note?'"'+S.me.note+'"':'No note shared';
+ $('stChats').textContent=S.convs.length;$('stPeople').textContent=Math.max(0,S.users.length-1)}
+function openSheet(html){$('sheetBox').innerHTML=html;$('sheetBg').classList.add('on')}
+function closeSheet(){$('sheetBg').classList.remove('on')}
+$('sheetBg').onclick=e=>{if(e.target.id==='sheetBg')closeSheet()};
+function shareNote(){openSheet(`<h3>Share a note</h3><input type="text" id="noteInput" maxlength="60" placeholder="What's on your mind?" value="${esc(S.me.note)}">
+ <button class="primary" style="max-width:none" id="noteSave">Share</button>`);
+ $('noteInput').focus();$('noteSave').onclick=async()=>{await api('/api/note',{text:$('noteInput').value});closeSheet();toast('Note shared for 24 hours')}}
+$('shareNoteBtn').onclick=shareNote;
+$('editNameBtn').onclick=()=>{openSheet(`<h3>Edit name</h3><input type="text" id="nameInput" maxlength="30" value="${esc(S.me.name)}">
+ <button class="primary" style="max-width:none" id="nameSave">Save</button>`);
+ $('nameSave').onclick=async()=>{const j=await api('/api/rename',{name:$('nameInput').value});if(j.ok){closeSheet();toast('Name updated')}else toast(j.error||'Failed')}};
+$('logoutBtn').onclick=()=>{localStorage.removeItem('nobiSession');sessionId=null;S=null;curConv=null;if(es)es.close();show('scr-join')};
+/* ---------- New message ---------- */
+function newMessage(){const others=S.users.filter(u=>u.id!==S.me.id);const sel=new Set();
+ openSheet(`<h3>New message</h3><input type="text" id="nmSearch" placeholder="Search people">
+ <div id="nmList"></div><div id="nmGroup" style="display:none;margin-top:12px">
+ <input type="text" id="groupName" placeholder="Group name (optional)"></div>
+ <button class="primary" style="max-width:none" id="nmGo">Chat</button>`);
+ const draw=()=>{const q=($('nmSearch').value||'').toLowerCase();
+  $('nmList').innerHTML=others.filter(u=>!q||u.name.toLowerCase().includes(q)).map(u=>`
+   <div class="row" style="padding:8px 2px" data-nm="${u.id}"><div class="avwrap" style="width:46px;height:46px"><div class="ring ${u.active?'':'noring'}" style="width:46px;height:46px"><div class="av" style="font-size:17px">${initial(u.name)}</div></div></div>
+   <div class="mid"><div class="nm">${esc(u.name)}</div><div class="pv">${u.active?'Active now':'Offline'}</div></div>
+   <div class="check ${sel.has(u.id)?'on':''}">${sel.has(u.id)?'✓':''}</div></div>`).join('')
+   ||'<div class="empty">No one else is here yet.</div>';
+  document.querySelectorAll('[data-nm]').forEach(el=>el.onclick=()=>{const id=el.dataset.nm;sel.has(id)?sel.delete(id):sel.add(id);
+   $('nmGroup').style.display=sel.size>1?'block':'none';$('nmGo').textContent=sel.size>1?'Create group':'Chat';draw()})};
+ draw();$('nmSearch').oninput=draw;
+ $('nmGo').onclick=async()=>{if(!sel.size){toast('Select at least one person');return}
+  if(sel.size===1){closeSheet();openDM([...sel][0])}
+  else{const j=await api('/api/group',{name:$('groupName').value,memberIds:[...sel]});
+   if(j.ok){closeSheet();openConv(j.convId)}else toast(j.error||'Failed')}}}
+$('composeBtn').onclick=newMessage;$('composeBtn2').onclick=newMessage;
+async function openDM(userId){const j=await api('/api/dm',{userId});if(j.ok)openConv(j.convId)}
+/* ---------- Thread ---------- */
+function curConvObj(){return S?.convs.find(c=>c.id===curConv)}
+function openConv(id){curConv=id;replyTo=null;vanish=false;updateReplyBar();show('scr-thread');renderThread(true);
+ api('/api/seen',{convId:id});setTimeout(()=>$('msgInput').focus(),350)}
+$('backBtn').onclick=()=>{curConv=null;show('scr-inbox');renderInbox()};
+function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();if(!c)return;
+ const other=c.type==='dm'?userById(c.members.find(id=>id!==S.me.id)):null;
+ $('thName').textContent=c.name;
+ $('thAv').textContent=c.type==='room'?'💬':c.type==='group'?'👥':initial(c.name);
+ $('thRing').className='ring'+((other&&!other.active)?' noring':'');
+ $('thDot').style.display=(other&&other.active)?'block':'none';
+ $('thStatus').textContent=c.typing.length?c.typing.join(', ')+' is typing...'
+  :c.type==='group'?c.members.length+' members'
+  :c.type==='room'?S.users.length+' people here'
+  :other?(other.active?'Active now':'Active '+fmtTime(other.lastSeen)):'';
+ const msgs=S.messages.filter(m=>m.convId===curConv);
+ const box=$('msgs');const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<220;
+ let html='',lastDay='';
+ msgs.forEach((m,i)=>{const day=new Date(m.time).toDateString();
+  if(day!==lastDay){lastDay=day;html+=`<div class="date">${new Date(m.time).toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})}</div>`}
+  const me=m.senderId===S.me.id;const prev=msgs[i-1];
+  if(c.type!=='dm'&&!me&&(!prev||prev.senderId!==m.senderId))html+=`<div class="sname">${esc(m.senderName)}</div>`;
+  const reacts=Object.entries(m.reactions||{});
+  let inner='';
+  if(m.replyTo)inner+=`<div class="quote"><b>${esc(m.replyTo.name)}</b><br>${esc(m.replyTo.text)}</div>`;
+  if(m.heart)inner+='❤️';
+  else if(m.poll){const total=m.poll.options.reduce((a,o)=>a+o.votes,0);
+   inner+=`<div class="poll-q">📊 ${esc(m.poll.question)}</div>`+m.poll.options.map((o,oi)=>
+    `<button class="poll-opt" data-poll="${m.id}" data-opt="${oi}"><div class="fill" style="width:${total?Math.round(o.votes/total*100):0}%"></div>
+     <span><span>${o.mine?'✓ ':''}${esc(o.text)}</span><span>${total?Math.round(o.votes/total*100):0}%</span></span></button>`).join('')
+    +`<div class="edited" style="margin-top:6px">${total} vote${total===1?'':'s'}</div>`}
+  else{if(m.photo)inner+=`<img src="${m.photo}" alt="Photo">`;if(m.text)inner+=esc(m.text).replace(/\n/g,'<br>')}
+  if(m.edited)inner+=` <span class="edited">· Edited</span>`;
+  html+=`<div class="mrow ${me?'me':''}">${me?'':`<div class="mav">${initial(m.senderName)}</div>`}
+   <div class="bub ${m.heart?'heart':''} ${m.vanish?'vanish':''}" data-msg="${m.id}" title="${fmtTime(m.time)}">${m.vanish&&!m.heart?'👻 ':''}${inner}
+   ${reacts.length?`<div class="react-badge">${reacts.map(([e,n])=>e+(n>1?n:'')).join(' ')}</div>`:''}</div></div>`;
+  if(me&&i===msgs.length-1)html+=`<div class="seen">${m.seenBy&&m.seenBy.length?'Seen':'Sent'} · ${fmtTime(m.time)}</div>`;
+ });
+ if(!msgs.length)html=`<div class="empty"><div>👋</div>No messages yet.<br>Say hello!</div>`;
+ box.innerHTML=html;
+ if(scrollBottom||nearBottom||msgs.length!==lastMsgCount)box.scrollTop=box.scrollHeight;
+ lastMsgCount=msgs.length;
+ // poll vote
+ box.querySelectorAll('[data-poll]').forEach(b=>b.onclick=()=>api('/api/poll-vote',{msgId:b.dataset.poll,option:+b.dataset.opt}));
+ // message actions: long-press / right-click / double-tap heart
+ box.querySelectorAll('[data-msg]').forEach(el=>{const m=msgs.find(x=>x.id===el.dataset.msg);let timer=null,lastTap=0;
+  const start=e=>{timer=setTimeout(()=>msgActions(m),480)};
+  const cancel=()=>clearTimeout(timer);
+  el.addEventListener('touchstart',start,{passive:true});el.addEventListener('touchend',cancel);el.addEventListener('touchmove',cancel);
+  el.addEventListener('mousedown',start);el.addEventListener('mouseup',cancel);el.addEventListener('mouseleave',cancel);
+  el.addEventListener('contextmenu',e=>{e.preventDefault();msgActions(m)});
+  el.addEventListener('click',()=>{const now=Date.now();if(now-lastTap<320)api('/api/react',{msgId:m.id,emoji:'❤️'});lastTap=now});
+ });
+ if(document.getElementById('scr-thread').classList.contains('on'))api('/api/seen',{convId:curConv});
+}
+function msgActions(m){const me=m.senderId===S.me.id;
+ openSheet(`<div class="react-row">${['❤️','😂','😮','😢','😡','👍','🔥'].map(e=>`<button data-react="${e}">${e}</button>`).join('')}</div>
+ <button class="act" id="actReply">↩️ Reply</button>
+ ${m.text?'<button class="act" id="actCopy">📋 Copy</button>':''}
+ ${me&&m.text&&!m.vanish?'<button class="act" id="actEdit">✏️ Edit</button>':''}
+ ${me?'<button class="act red" id="actDelete">🗑️ Delete</button>':''}`);
+ document.querySelectorAll('[data-react]').forEach(b=>b.onclick=async()=>{closeSheet();await api('/api/react',{msgId:m.id,emoji:b.dataset.react})});
+ $('actReply').onclick=()=>{replyTo=m;closeSheet();updateReplyBar();$('msgInput').focus()};
+ const cp=$('actCopy');if(cp)cp.onclick=()=>{navigator.clipboard?.writeText(m.text);closeSheet();toast('Copied')};
+ const ed=$('actEdit');if(ed)ed.onclick=()=>{openSheet(`<h3>Edit message</h3><input type="text" id="editInput" value="${esc(m.text)}">
+  <button class="primary" style="max-width:none" id="editSave">Save</button>`);
+  $('editInput').focus();$('editSave').onclick=async()=>{const j=await api('/api/edit',{msgId:m.id,text:$('editInput').value});
+   if(j.ok)closeSheet();else toast(j.error||'Edit failed')}};
+ const del=$('actDelete');if(del)del.onclick=async()=>{closeSheet();await api('/api/delete',{msgId:m.id})};
+}
+function updateReplyBar(){const bar=$('replyBar');
+ if(replyTo){bar.classList.add('on');$('replyTxt').innerHTML=`Replying to <b>${esc(replyTo.senderName)}</b>: ${esc(replyTo.heart?'❤️':replyTo.photo?'📷 Photo':replyTo.text)}`}
+ else bar.classList.remove('on')}
+$('replyCancel').onclick=()=>{replyTo=null;updateReplyBar()};
+/* composer */
+const msgInput=$('msgInput');
+function autoGrow(){msgInput.style.height='auto';msgInput.style.height=Math.min(msgInput.scrollHeight,110)+'px';
+ const has=msgInput.value.trim().length>0;
+ $('sendBtn').style.display=has?'block':'none';
+ ['micBtn','galBtn','emojiBtn','heartBtn'].forEach(id=>$(id).style.display=has?'none':'grid')}
+let typingTimer=null;
+msgInput.addEventListener('input',()=>{autoGrow();if(!curConv)return;
+ api('/api/typing',{convId:curConv,on:true});clearTimeout(typingTimer);
+ typingTimer=setTimeout(()=>api('/api/typing',{convId:curConv,on:false}),1500)});
+msgInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText()}});
+async function sendText(){const text=msgInput.value.trim();if(!text||!curConv)return;
+ msgInput.value='';autoGrow();const rt=replyTo;replyTo=null;updateReplyBar();
+ await api('/api/send',{convId:curConv,text,replyToId:rt?rt.id:null,vanish});
+ api('/api/typing',{convId:curConv,on:false});renderThread(true)}
+$('sendBtn').onclick=sendText;
+$('heartBtn').onclick=async()=>{if(curConv){await api('/api/send',{convId:curConv,heart:true,vanish});renderThread(true)}};
+$('callBtn').onclick=()=>toast('Voice calls are not available in Nobi Chat yet');
+$('videoBtn').onclick=()=>toast('Video calls are not available in Nobi Chat yet');
+$('micBtn').onclick=()=>toast('Voice notes are coming soon — type or send a photo for now');
+$('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
+ const members=c.members.map(id=>userById(id)).filter(Boolean);
+ openSheet(`<h3>${esc(c.name)}</h3>
+ <button class="act" id="vanishToggle">${vanish?'👻 Vanish mode: ON (tap to turn off)':'👻 Vanish mode: OFF (tap to turn on)'}</button>
+ <button class="act" id="pollBtn">📊 Create poll</button>
+ <div class="sec" style="padding-left:4px">Members</div>
+ ${members.map(u=>`<div class="row" style="padding:7px 2px"><div class="avwrap" style="width:42px;height:42px"><div class="ring ${u.active?'':'noring'}" style="width:42px;height:42px"><div class="av" style="font-size:15px">${initial(u.name)}</div></div></div>
+ <div class="mid"><div class="nm">${esc(u.name)}${u.id===S.me.id?' (You)':''}</div><div class="pv">${u.active?'Active now':'Offline'}</div></div></div>`).join('')}`);
+ $('vanishToggle').onclick=()=>{vanish=!vanish;closeSheet();toast(vanish?'Vanish mode ON — messages disappear after seen 👻':'Vanish mode OFF')};
+ $('pollBtn').onclick=()=>{openSheet(`<h3>Create poll</h3><input type="text" id="pollQ" placeholder="Question" maxlength="120">
+  <input type="text" id="pollO1" placeholder="Option 1" maxlength="60"><input type="text" id="pollO2" placeholder="Option 2" maxlength="60">
+  <input type="text" id="pollO3" placeholder="Option 3 (optional)" maxlength="60">
+  <button class="primary" style="max-width:none" id="pollGo">Send poll</button>`);
+  $('pollGo').onclick=async()=>{const q=$('pollQ').value.trim(),opts=[$('pollO1').value,$('pollO2').value,$('pollO3').value].map(s=>s.trim()).filter(Boolean);
+   if(!q||opts.length<2){toast('Question + kam se kam 2 options');return}
+   closeSheet();await api('/api/send',{convId:curConv,poll:{question:q,options:opts}});renderThread(true)}};
+};
+/* photo */
+function pickPhoto(){$('fileInput').click()}
+$('camBtn').onclick=pickPhoto;$('galBtn').onclick=pickPhoto;
+$('fileInput').onchange=()=>{const f=$('fileInput').files[0];if(!f||!curConv)return;
+ const img=new Image();const url=URL.createObjectURL(f);
+ img.onload=async()=>{const max=900;const scale=Math.min(1,max/Math.max(img.width,img.height));
+  const cv=document.createElement('canvas');cv.width=Math.round(img.width*scale);cv.height=Math.round(img.height*scale);
+  cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(url);
+  const data=cv.toDataURL('image/jpeg',0.82);
+  await api('/api/send',{convId:curConv,photo:data,text:msgInput.value.trim()||'',vanish});
+  msgInput.value='';autoGrow();renderThread(true)};
+ img.src=url;$('fileInput').value=''};
+/* emoji */
+const EMOJIS=['😀','😂','🥰','😍','😎','🤔','😴','🥳','😭','😡','👍','👎','🙏','🔥','❤️','💯','🎉','👀','🫡','🤝','🌹','☕','🍕','⚽','🎵','✨','💪','🙌','😏','🥺'];
+$('emojiPanel').innerHTML=EMOJIS.map(e=>`<button>${e}</button>`).join('');
+$('emojiPanel').querySelectorAll('button').forEach(b=>b.onclick=()=>{msgInput.value+=b.textContent;autoGrow();msgInput.focus()});
+$('emojiBtn').onclick=()=>$('emojiPanel').classList.toggle('on');
+boot();
+</script>
+</body></html>
