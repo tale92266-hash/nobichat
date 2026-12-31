@@ -220,7 +220,7 @@ const server=http.createServer((req,res)=>{
  const file=url.pathname==='/'?'index.html':url.pathname.slice(1);
  const fp=path.join(__dirname,'public',file);
  if(!fp.startsWith(path.join(__dirname,'public'))||!fs.existsSync(fp)||fs.statSync(fp).isDirectory()){res.writeHead(404);return res.end('Not found')}
- res.writeHead(200,{'Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':'text/plain'});fs.createReadStream(fp).pipe(res);
+ res.writeHead(200,{'Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':'text/plain','Cache-Control':'no-store, no-cache, must-revalidate'});fs.createReadStream(fp).pipe(res);
 });
 setInterval(()=>{const now=Date.now();let changed=false;
  for(let i=scheduled.length-1;i>=0;i--){const x=scheduled[i];if(x.at>now)continue;
