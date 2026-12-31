@@ -65,7 +65,7 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 .mrow{display:flex;align-items:flex-end;gap:7px;margin-top:7px}.mrow.me{justify-content:flex-end}
 .mrow .mav{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#6d5cff,#00c2ff);display:grid;place-items:center;font-size:11px;font-weight:700;flex:none;color:#fff}
 .mrow.me .mav{display:none}
-.bub{max-width:74%;padding:9px 13px;border-radius:20px;background:var(--bubble);color:var(--text);font-size:15px;line-height:1.38;overflow-wrap:anywhere;position:relative;user-select:none;-webkit-user-select:none}
+.bub{max-width:74%;padding:9px 13px;border-radius:20px;background:var(--bubble);color:var(--text);font-size:var(--msg-font,15px);line-height:1.38;overflow-wrap:anywhere;position:relative;user-select:none;-webkit-user-select:none}
 .me .bub{background:linear-gradient(135deg,#7c3aed,#d62976);color:#fff;border-bottom-right-radius:6px}
 .mrow:not(.me) .bub{border-bottom-left-radius:6px}
 .bub img{max-width:100%;border-radius:14px;display:block}
@@ -251,6 +251,24 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 .sticker-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .sticker-grid button{background:var(--surface);border:0;border-radius:15px;padding:10px;display:grid;place-items:center;cursor:pointer}
 .sticker-grid .sticker-art{width:64px;height:64px}
+.folders{display:flex;gap:8px;padding:10px 16px 2px;overflow-x:auto;scrollbar-width:none;flex:none}.folders::-webkit-scrollbar{display:none}
+.folders button{background:var(--surface);border:1px solid var(--border2);color:var(--muted);border-radius:99px;padding:7px 15px;font-size:13px;font-weight:700;flex:none}
+.folders button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.album{display:grid;grid-template-columns:1fr 1fr;gap:3px;border-radius:14px;overflow:hidden;min-width:220px}
+.album img{width:100%;height:100%;aspect-ratio:1;object-fit:cover;border-radius:0!important}
+.album.n1{grid-template-columns:1fr}.album.n3 img:first-child{grid-column:1/-1;aspect-ratio:2/1}
+.vo-btn{display:flex;align-items:center;gap:10px;background:none;border:0;color:inherit;font-size:14.5px;font-weight:700;padding:6px 2px;cursor:pointer;text-align:left}
+.vo-btn small{display:block;font-weight:400;opacity:.75;font-size:12px}
+.vo-ic{width:42px;height:42px;border-radius:50%;background:rgba(127,127,127,.25);display:grid;place-items:center;flex:none}
+.quickrow{display:none;gap:8px;padding:8px 14px 0;overflow-x:auto;scrollbar-width:none;flex:none}.quickrow::-webkit-scrollbar{display:none}
+.quickrow.on{display:flex}
+.quickrow button{background:var(--surface);border:1px solid var(--border2);color:var(--text);border-radius:99px;padding:8px 15px;font-size:13.5px;flex:none;cursor:pointer}
+.quickrow button:active{background:var(--accent);color:#fff}
+html[data-bubble=sharp] .bub{border-radius:8px}
+html[data-bubble=pill] .bub{border-radius:26px;padding:11px 17px}
+.notif-unread{background:var(--surface3)}
+#globalResults{flex:none;max-height:46dvh;overflow-y:auto}
+.hdr .badge{position:absolute;top:2px;right:2px;min-width:18px;height:18px;font-size:10.5px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .call-ov{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.82);backdrop-filter:blur(8px)}
 .call-ov.on{display:flex}.call-card{width:min(92vw,380px);text-align:center;color:#fff;padding:28px 20px;border-radius:26px;background:var(--surface);color:var(--text);box-shadow:0 24px 60px rgba(0,0,0,.45)}
@@ -273,13 +291,21 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 <p style="margin-top:14px;font-size:12.5px" id="authHint">New here? Tap Sign up to create your account.</p></div></section>
 <!-- INBOX -->
 <section class="screen" id="scr-inbox"><div class="offlinebar" id="offlineBar">You are offline — reconnecting...</div>
-<div class="hdr"><h2 id="myNameHdr">Nobi Chat</h2><button class="iconbtn" id="composeBtn" title="New message" aria-label="New message" data-icon="edit"></button></div>
-<div class="search"><span data-icon="search"></span><input id="inboxSearch" placeholder="Search"></div>
+<div class="hdr"><h2 id="myNameHdr">Nobi Chat</h2><button class="iconbtn" id="notifBtn" title="Notifications" aria-label="Notifications" style="position:relative" data-icon="bell"></button><button class="iconbtn" id="composeBtn" title="New message" aria-label="New message" data-icon="edit"></button></div>
+<div class="search"><span data-icon="search"></span><input id="inboxSearch" placeholder="Search chats, messages, people"></div><div id="globalResults"></div>
 <div class="hintbar" id="hintBar"><div><b>Quick tips:</b> swipe a chat left for options, long-press a message for reactions, swipe a message right to reply.</div><button class="iconbtn" id="hintClose" aria-label="Dismiss tips" data-icon="x"></button></div>
 <div class="notes" id="notesRow"></div>
+<div class="folders" id="folderRow">
+<button data-folder="all" class="on">All</button><button data-folder="unread">Unread</button><button data-folder="groups">Groups</button><button data-folder="fav">Favourites</button><button data-folder="archived">Archived</button></div>
 <div class="sec">Messages <span id="reqBtn">Requests</span></div>
 <div class="pull" id="pullHint">Pull to refresh</div><div class="scroll" id="chatList"><div class="skel"><div></div><div></div><div></div><div></div></div></div>
 <nav class="nav"><button class="on" data-nav="inbox"><span data-icon="chat"></span>Chats</button><button class="" data-nav="feed"><span data-icon="home"></span>Feed</button><button class="" data-nav="explore"><span data-icon="compass"></span>Explore</button><button class="" data-nav="people"><span data-icon="users"></span>People</button><button class="" data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
+</section>
+<!-- NOTIFICATIONS -->
+<section class="screen" id="scr-notifications">
+<div class="hdr"><button class="iconbtn" id="notifBack" title="Back" aria-label="Back" data-icon="back"></button><h2>Notifications</h2></div>
+<div class="scroll" id="notifList"></div>
+<nav class="nav"><button class="" data-nav="inbox"><span data-icon="chat"></span>Chats</button><button class="" data-nav="feed"><span data-icon="home"></span>Feed</button><button class="" data-nav="explore"><span data-icon="compass"></span>Explore</button><button class="" data-nav="people"><span data-icon="users"></span>People</button><button class="" data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
 </section>
 <!-- PEOPLE -->
 <section class="screen" id="scr-people">
@@ -336,6 +362,7 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 <div class="recbar" id="recBar"><div class="recdot"></div><div style="flex:1" id="recTime">Recording 0:00</div>
 <button class="cbtn" id="recCancel" aria-label="Cancel recording" data-icon="trash"></button>
 <button class="cbtn" id="recSend" aria-label="Send voice note" style="color:var(--accent);font-size:15px;font-weight:700;width:auto">Send</button></div>
+<div class="quickrow" id="quickRow"></div>
 <div class="composer"><div class="cbar">
 <button class="cbtn" id="attachBtn" title="Attach" aria-label="Attach" data-icon="plus"></button>
 <button class="cbtn" id="camBtn" title="Camera" aria-label="Camera" data-icon="camera"></button>
@@ -348,7 +375,7 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 <button class="cbtn" id="heartBtn" title="Send heart" aria-label="Send heart" data-icon="heart"></button>
 <button class="cbtn" id="sendBtn">Send</button>
 </div></div>
-<input type="file" id="fileInput" accept="image/*" hidden>
+<input type="file" id="fileInput" accept="image/*" multiple hidden>
 </section>
 </div>
 <div class="call-ov" id="callOv"><div class="call-card">
@@ -432,6 +459,7 @@ function applyThemeMode(){const saved=localStorage.nobiThemeMode;
 const THEMES={default:'',sunset:'linear-gradient(180deg,#2b1055,#7597de)',ocean:'linear-gradient(180deg,#0f2027,#2c5364)',forest:'linear-gradient(180deg,#0b2e1f,#1d5c3f)',royal:'linear-gradient(180deg,#1a0533,#4a148c)',rose:'linear-gradient(180deg,#33081f,#7b1e4f)',midnight:'linear-gradient(180deg,#000428,#004e92)',peach:'linear-gradient(180deg,#3a1c12,#8a4b2a)'};
 const translations={};
 let lastSeenKey='';
+let chatFolder='all';
 let S=null,sessionId=localStorage.nobiSession||sessionStorage.nobiSession||null,curConv=null,replyTo=null,vanish=false,es=null,lastMsgCount=0;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const initial=n=>(n||'?').trim()[0]?.toUpperCase()||'?';
@@ -472,7 +500,7 @@ function sessionExpired(){if(!sessionId&&!S)return;
  window._sessExpAt=Date.now();toast('Session expired, login again')}
 async function api(p,d={}){const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId,...d})});
  const j=await r.json().catch(()=>({ok:false}));
- if(r.status===401&&p!=='/api/logout'&&(j.error==='invalid session'||sessionId)){sessionExpired();return j}
+ if(r.status===401&&p!=='/api/logout'&&j.error==='invalid session'){sessionExpired();return j}
  if(j.state)applyState(j.state);return j}
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));$(id).classList.add('on');
  if(id==='scr-profile'){const sc=$(id).querySelector('.scroll');if(sc)sc.scrollTop=0}}
@@ -604,8 +632,35 @@ function applyState(st){const prev=S;S=st;
    const conv=st.convs.find(c=>c.id===last.convId);
    if(conv&&(!conv.muted||(last.mentions||[]).includes(st.me.id)))new Notification(last.senderName+' · Nobi Chat',{body:last.heart?'Sent a heart':last.photo?'Sent a photo':last.voice?'Sent a voice note':(last.text||'New message').slice(0,90)})}}
  if(st.messages.length)_lastSeenMsgId=st.messages[st.messages.length-1].id;
- [renderInbox,renderPeople,renderProfile,renderFeed,renderExplore].forEach(fn=>{try{fn()}catch(e){console.error(e)}});
+ applyDisplayPrefs();[renderInbox,renderPeople,renderProfile,renderFeed,renderExplore,renderNotifications].forEach(fn=>{try{fn()}catch(e){console.error(e)}});
  if(curConv)try{renderThread(false)}catch(e){console.error(e)}}
+function applyDisplayPrefs(){if(!S||!S.me)return;
+ const fs=S.me.fontSize||localStorage.nobiFontSize||'default';
+ document.documentElement.style.setProperty('--msg-font',fs==='small'?'13.5px':fs==='large'?'17px':'15px');
+ document.documentElement.dataset.bubble=S.me.bubbleStyle||localStorage.nobiBubble||'rounded'}
+const NOTIF_ICONS={like:'heart',comment:'comment',follow:'user',mention:'chat',reaction:'heart'};
+function renderNotifications(){if(!S)return;const btn=$('notifBtn');
+ if(btn){btn.querySelectorAll('.badge').forEach(x=>x.remove());
+  if(S.unreadNotifications){const b=document.createElement('span');b.className='badge';
+   b.textContent=S.unreadNotifications>99?'99+':S.unreadNotifications;btn.appendChild(b)}}
+ const list=S.notifications||[];const box=$('notifList');if(!box)return;
+ box.innerHTML=list.length?list.map(n=>`<div class="row ${n.read?'':'notif-unread'}" data-notif="${n.id}">
+  <div class="avwrap"><div class="ring noring"><div class="av">${n.actorAvatar?`<img src="${n.actorAvatar}" alt="">`:initial(n.actorName)}</div></div></div>
+  <div class="mid"><div class="nm" style="white-space:normal;font-size:14.5px">${esc(n.text)}</div>
+  <div class="pv">${fmtTime(n.time)}</div></div>
+  <span style="color:${n.type==='like'||n.type==='reaction'?'#ff2e63':'var(--accent)'}">${icon(NOTIF_ICONS[n.type]||'bell')}</span></div>`).join('')
+ :`<div class="empty"><div>${icon('bell')}</div>No notifications yet.<br>Likes, comments, follows, mentions and reactions will show here.</div>`;
+ box.querySelectorAll('[data-notif]').forEach(el=>el.onclick=()=>{const n=(S.notifications||[]).find(x=>x.id===el.dataset.notif);if(!n)return;
+  if((n.type==='mention'||n.type==='reaction')&&n.convId){openConv(n.convId);
+   if(n.msgId)setTimeout(()=>{const t=document.querySelector(`[data-msg="${n.msgId}"]`);
+    if(t){t.scrollIntoView({behavior:'smooth',block:'center'});t.classList.add('flash');setTimeout(()=>t.classList.remove('flash'),1600)}},500)}
+  else if((n.type==='like'||n.type==='comment')&&n.postId){show('scr-feed');
+   setTimeout(()=>{const t=document.querySelector(`[data-post="${n.postId}"]`);
+    if(t)t.scrollIntoView({block:'start'});if(n.type==='comment')commentsSheet(n.postId)},100)}
+  else if(n.type==='follow'){const u=userById(n.fromId);if(u)profilePreview(u)}})}
+$('notifBtn').onclick=async()=>{show('scr-notifications');renderNotifications();
+ if(S&&S.unreadNotifications)await api('/api/notifications-read')};
+$('notifBack').onclick=()=>show('scr-inbox');
 function connectSSE(){if(es)es.close();es=new EventSource('/events?sessionId='+encodeURIComponent(sessionId));
  es.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==='state')applyState(d.state);else if(d.type==='call')handleCallSignal(d)};
  es.onopen=()=>{const b=$('offlineBar');if(b)b.classList.remove('on')};
@@ -678,7 +733,11 @@ function renderInbox(){if(!S)return;$('myNameHdr').textContent=S.me.username?'@'
  $('myNote').onclick=shareNote;
  document.querySelectorAll('[data-note-user]').forEach(el=>el.onclick=()=>openDM(el.dataset.noteUser));
  }catch(e){console.error(e)}
- const convs=S.convs.filter(c=>(!q||c.name.toLowerCase().includes(q))&&(!c.archived||q)).sort((a,b)=>(b.pinnedChat-a.pinnedChat)||(b.updated-a.updated));
+ const convs=S.convs.filter(c=>(!q||c.name.toLowerCase().includes(q))
+  &&(chatFolder==='archived'?c.archived:!c.archived||q)
+  &&(chatFolder!=='unread'||c.unread>0)
+  &&(chatFolder!=='groups'||c.type==='group'||c.type==='channel')
+  &&(chatFolder!=='fav'||c.favourite)).sort((a,b)=>(b.pinnedChat-a.pinnedChat)||(b.updated-a.updated));
  $('chatList').innerHTML=convs.length?convs.map(c=>{
   const other=c.type==='dm'?userById(c.members.find(id=>id!==S.me.id)):null;
   const active=other?other.active:c.type==='room';const pvName=c.type==='saved'?'Saved messages':c.name;
@@ -693,8 +752,8 @@ function renderInbox(){if(!S)return;$('myNameHdr').textContent=S.me.username?'@'
   <div class="row row-inner ${c.unread?'unread':''}" data-conv="${c.id}">
    <div class="avwrap"><div class="ring ${active?'':'noring'}"><div class="av">${c.type==='saved'?icon('bookmark'):c.type==='room'?icon('chat'):c.type==='group'?icon('users'):c.type==='channel'?icon('mega'):avInner(other||{name:c.name})}</div></div>${active?'<div class="dot"></div>':''}</div>
    <div class="mid"><div class="nm">${esc(c.name)}</div><div class="pv">${pv}</div></div>
-   ${locked?`<span style="color:var(--accent)">${icon('lock')}</span>`:''}${c.muted?`<span style="color:var(--muted2)">${icon('eyeoff')}</span>`:''}${c.pinnedChat?`<span style="color:var(--accent)">${icon('pin')}</span>`:''}${c.mentionUnread?`<span class="badge" style="background:#d62976" title="You were mentioned">@</span>`:''}${c.unread?`<div class="badge">${c.unread}</div>`:''}</div></div>`}).join('')
-  :`<div class="empty"><div>${icon('chat')}</div>No chats found.<br>Tap the compose icon to start one.</div>`;
+   ${locked?`<span style="color:var(--accent)">${icon('lock')}</span>`:''}${c.muted?`<span style="color:var(--muted2)">${icon('eyeoff')}</span>`:''}${c.favourite?`<span style="color:#f5b301" title="Favourite">${icon('star')}</span>`:''}${c.pinnedChat?`<span style="color:var(--accent)">${icon('pin')}</span>`:''}${c.mentionUnread?`<span class="badge" style="background:#d62976" title="You were mentioned">@</span>`:''}${c.unread?`<div class="badge">${c.unread}</div>`:''}</div></div>`}).join('')
+  :`<div class="empty"><div>${icon('chat')}</div>${chatFolder==='fav'?'No favourite chats yet.<br>Long-press a chat and tap Add to favourites.':chatFolder==='unread'?'No unread chats. All caught up!':chatFolder==='archived'?'No archived chats.':'No chats found.<br>Tap the compose icon to start one.'}</div>`;
  document.querySelectorAll('[data-rowact]').forEach(b=>b.onclick=async e=>{e.stopPropagation();
   const c=S.convs.find(x=>x.id===b.dataset.conv2);const act=b.dataset.rowact;
   const body={convId:c.id};body[act]=act==='pin'?!c.pinnedChat:act==='mute'?!c.muted:!c.archived;
@@ -724,7 +783,36 @@ function renderInbox(){if(!S)return;$('myNameHdr').textContent=S.me.username?'@'
   el.addEventListener('contextmenu',e=>{e.preventDefault();chatRowMenu(c)});
   el.addEventListener('click',e=>{if(!swiped)openConv(el.dataset.conv)})});
 }
-$('inboxSearch').oninput=renderInbox;
+document.querySelectorAll('[data-folder]').forEach(b=>b.onclick=()=>{chatFolder=b.dataset.folder;
+ document.querySelectorAll('[data-folder]').forEach(x=>x.classList.toggle('on',x===b));renderInbox()});
+let _searchT=null;
+$('inboxSearch').oninput=()=>{renderInbox();clearTimeout(_searchT);
+ const q=$('inboxSearch').value.trim();const box=$('globalResults');
+ if(q.length<2){box.innerHTML='';return}
+ _searchT=setTimeout(async()=>{const j=await api('/api/search',{q});
+  if($('inboxSearch').value.trim()!==q)return;
+  if(!j.ok){box.innerHTML='';return}
+  const has=(j.results||[]).length||(j.people||[]).length||(j.posts||[]).length;
+  box.innerHTML=has?'<div class="sec" style="padding-top:8px">Search results</div>'
+   +(j.results||[]).map(r=>`<div class="row" data-gmsg="${r.msgId}" data-gconv="${r.convId}">
+     <div class="avwrap" style="width:44px;height:44px"><div class="ring noring" style="width:44px;height:44px"><div class="av" style="font-size:15px">${initial(r.sender)}</div></div></div>
+     <div class="mid"><div class="nm">${esc(r.chat)} · ${esc(r.sender)}</div><div class="pv">${esc(r.text)}</div></div>
+     <span style="color:var(--muted2);font-size:11px">${fmtTime(r.time)}</span></div>`).join('')
+   +(j.people||[]).map(u=>`<div class="row" data-gperson="${u.id}">
+     <div class="avwrap" style="width:44px;height:44px"><div class="ring ${u.active?'':'noring'}" style="width:44px;height:44px"><div class="av" style="font-size:15px">${avInner(u)}</div></div></div>
+     <div class="mid"><div class="nm">${esc(u.name)}${vbadge(u)}</div><div class="pv">@${esc(u.username||'')}</div></div></div>`).join('')
+   +(j.posts||[]).map(x=>`<div class="row" data-gpost="${x.id}">
+     <div class="avwrap" style="width:44px;height:44px"><div class="ring noring" style="width:44px;height:44px"><div class="av" style="font-size:15px">${icon('image')}</div></div></div>
+     <div class="mid"><div class="nm">Post by ${esc(x.name)}</div><div class="pv">${esc(x.caption||'Photo post')}</div></div></div>`).join('')
+   :'<div class="empty" style="padding:18px">No messages, people or posts found.</div>';
+  box.querySelectorAll('[data-gmsg]').forEach(el=>el.onclick=()=>{openConv(el.dataset.gconv);
+   setTimeout(()=>{const t=document.querySelector(`[data-msg="${el.dataset.gmsg}"]`);
+    if(t){t.scrollIntoView({behavior:'smooth',block:'center'});t.classList.add('flash');setTimeout(()=>t.classList.remove('flash'),1600)}
+    else toast('Older message — scroll up in this chat to find it')},500)});
+  box.querySelectorAll('[data-gperson]').forEach(el=>el.onclick=()=>profilePreview(userById(el.dataset.gperson)));
+  box.querySelectorAll('[data-gpost]').forEach(el=>el.onclick=()=>{show('scr-feed');
+   setTimeout(()=>{const t=document.querySelector(`[data-post="${el.dataset.gpost}"]`);if(t)t.scrollIntoView({block:'start'})},100)});
+ },350)};
 $('reqBtn').onclick=()=>{const reqs=S.convs.filter(c=>c.type==='dm'&&c.unread>0&&!(S.me.following||[]).includes(c.members.find(id=>id!==S.me.id)));
  openSheet('<h3>Message requests</h3>'+(reqs.length?reqs.map(c=>`<div class="row" style="padding:9px 2px" data-req="${c.id}"><div class="mid"><div class="nm">${esc(c.name)}</div><div class="pv">${esc(c.last?c.last.text:'')} · ${c.unread} unread</div></div></div>`).join('')
  :'<div class="empty">No message requests.<br>Unread chats from people you do not follow will show here.</div>'));
@@ -733,6 +821,7 @@ function chatRowMenu(c){openSheet(`<h3>${esc(c.name)}</h3>
  <button class="act" id="crmPin">${icon('pin')}${c.pinnedChat?'Unpin':'Pin'} chat</button>
  <button class="act" id="crmMute">${icon('eyeoff')}${c.muted?'Unmute':'Mute'} notifications</button>
  <button class="act" id="crmUnread">${icon('chat')}Mark as unread</button>
+ <button class="act" id="crmFav">${icon('star')}${c.favourite?'Remove from favourites':'Add to favourites'}</button>
  <button class="act" id="crmLock">${icon('lock')}${isChatLocked(c.id)?'Remove chat lock':'Lock chat with PIN'}</button>
  <button class="act" id="crmArchive">${icon('trash')}${c.archived?'Unarchive':'Archive'} chat</button>`);
  $('crmLock').onclick=()=>toggleChatLock(c);
@@ -740,6 +829,7 @@ function chatRowMenu(c){openSheet(`<h3>${esc(c.name)}</h3>
  $('crmPin').onclick=()=>go({pin:!c.pinnedChat},c.pinnedChat?'Chat unpinned':'Chat pinned');
  $('crmMute').onclick=()=>go({mute:!c.muted},c.muted?'Chat unmuted':'Chat muted');
  $('crmUnread').onclick=()=>go({markUnread:true},'Marked as unread');
+ $('crmFav').onclick=()=>go({fav:!c.favourite},c.favourite?'Removed from favourites':'Added to favourites');
  $('crmArchive').onclick=()=>go({archive:!c.archived},c.archived?'Chat unarchived':'Chat archived')}
 function profilePreview(u){if(!u)return;if(u.id!==S.me.id)api('/api/profile-view',{userId:u.id});const blocked=(S.me.blocked||[]).includes(u.id);
  const chats=u.posts||0;
@@ -918,8 +1008,12 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
  <div class="set-row" id="blockedRow" style="cursor:pointer"><span>${icon('ban')}</span><div class="mid">Blocked<small>${(S.me.blocked||[]).length} blocked</small></div><span style="color:var(--muted2)">${icon('back')}</span></div>
  <div class="set-row" id="starredRow" style="cursor:pointer"><span>${icon('star')}</span><div class="mid">Starred messages<small>${(S.starred||[]).length} starred</small></div></div>
  <div class="set-row" id="savedRow" style="cursor:pointer"><span>${icon('bookmark')}</span><div class="mid">Saved messages<small>Message yourself</small></div></div>
+ <div class="set-row" id="fontRow" style="cursor:pointer"><span>${icon('edit')}</span><div class="mid">Message font size<small>${(S.me.fontSize||'default').replace(/^./,x=>x.toUpperCase())}</small></div></div>
+ <div class="set-row" id="bubbleRow" style="cursor:pointer"><span>${icon('chat')}</span><div class="mid">Bubble style<small>${(S.me.bubbleStyle||'rounded').replace(/^./,x=>x.toUpperCase())}</small></div></div>
  <div class="set-row" id="exportRow" style="cursor:pointer"><span>${icon('share')}</span><div class="mid">Export chats<small>Download TXT or JSON</small></div></div>
- <div class="set-row" id="logoutRow" style="cursor:pointer;color:#ff5c5c"><span>${icon('logout')}</span><div class="mid">Log out</div></div>`;
+ <div class="set-row" id="dataRow" style="cursor:pointer"><span>${icon('bookmark')}</span><div class="mid">Download my data<small>Full account export as JSON</small></div></div>
+ <div class="set-row" id="logoutRow" style="cursor:pointer;color:#ff5c5c"><span>${icon('logout')}</span><div class="mid">Log out</div></div>
+ <div class="set-row" id="deleteAccountRow" style="cursor:pointer;color:#ff5c5c"><span>${icon('trash')}</span><div class="mid">Delete account<small>Permanently deletes your account and data</small></div></div>`;
  $('setTheme').onclick=()=>{localStorage.nobiThemeMode=mode==='light'?'dark':'light';applyThemeMode();renderProfile()};
  $('setNotif').onclick=async()=>{if(!('Notification'in window)){toast('Notifications not supported in this browser');return}
   if(localStorage.nobiNotif==='1'){localStorage.nobiNotif='0';toast('Notifications off')}
@@ -958,6 +1052,44 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
  $('logoutRow').onclick=doLogout;
  $('savedRow').onclick=()=>{const c=S.convs.find(x=>x.type==='saved');if(c)openConv(c.id)};
  $('exportRow').onclick=()=>exportChats(null);
+ $('fontRow').onclick=()=>{openSheet('<h3>Message font size</h3>'
+  +[['small','Small'],['default','Default'],['large','Large']].map(([v,l])=>
+   `<button class="act" data-font="${v}">${l}${(S.me.fontSize||'default')===v?' ✓':''}<span style="display:block;color:var(--muted);font-size:${v==='small'?'13.5px':v==='large'?'17px':'15px'};margin-top:3px">This is how messages will look</span></button>`).join(''));
+  document.querySelectorAll('[data-font]').forEach(b=>b.onclick=async()=>{
+   localStorage.nobiFontSize=b.dataset.font;
+   const j=await api('/api/prefs',{fontSize:b.dataset.font});
+   closeSheet();applyDisplayPrefs();if(j.ok)toast('Font size updated')})};
+ $('bubbleRow').onclick=()=>{openSheet('<h3>Bubble style</h3>'
+  +[['rounded','Rounded'],['sharp','Sharp'],['pill','Pill']].map(([v,l])=>
+   `<button class="act" data-bubble="${v}">${l}${(S.me.bubbleStyle||'rounded')===v?' ✓':''}</button>`).join('')
+  +'<div class="mrow me" style="margin-top:14px"><div class="bub">Preview bubble</div></div>');
+  document.querySelectorAll('[data-bubble]').forEach(b=>b.onclick=async()=>{
+   localStorage.nobiBubble=b.dataset.bubble;document.documentElement.dataset.bubble=b.dataset.bubble;
+   const j=await api('/api/prefs',{bubbleStyle:b.dataset.bubble});
+   closeSheet();applyDisplayPrefs();if(j.ok)toast('Bubble style updated')})};
+ $('dataRow').onclick=async()=>{toast('Preparing your data...');
+  const j=await api('/api/export-full');
+  if(!j.ok){toast(j.error||'Export failed');return}
+  const blob=new Blob([j.content],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=j.filename;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Your data downloaded')};
+ $('deleteAccountRow').onclick=()=>{openSheet(`<h3 style="color:#ff5c5c">Delete account?</h3>
+  <p style="color:var(--muted);font-size:14px;line-height:1.55">This permanently deletes your account, messages, posts, stories and notifications. This cannot be undone. Download your data first if you want a copy.</p>
+  <input type="password" id="delPass" placeholder="Enter your password" autocomplete="current-password" style="width:100%;background:var(--surface);border:1px solid var(--border2);color:var(--text);border-radius:11px;padding:13px 14px;font-size:15px;outline:none;margin-bottom:10px">
+  <div class="err" id="delErr"></div>
+  <button class="primary" style="max-width:none;background:#ff3b30" id="delGo">Delete my account forever</button>
+  <button class="pbtn" id="delCancel">Cancel</button>`);
+  $('delCancel').onclick=closeSheet;
+  $('delGo').onclick=async()=>{const pw=$('delPass').value;
+   if(!pw){$('delErr').textContent='Enter your password to confirm';return}
+   $('delGo').disabled=true;$('delGo').textContent='Deleting...';
+   const j=await api('/api/account-delete',{password:pw});
+   if(j.ok&&j.deleted){closeSheet();sessionId=null;S=null;curConv=null;
+    try{localStorage.removeItem('nobiSession');sessionStorage.removeItem('nobiSession')}catch(e){}
+    if(es){es.close();es=null}
+    setAuthMode('signup');show('scr-join');toast('Account deleted')}
+   else{$('delGo').disabled=false;$('delGo').textContent='Delete my account forever';
+    $('delErr').textContent=j.error||'Delete failed'}}};
  $('starredRow').onclick=()=>{const list=S.starred||[];
   openSheet('<h3>Starred messages</h3>'+(list.length?list.map(m=>{const c=S.convs.find(x=>x.id===m.convId);
    return `<div class="row" style="padding:9px 2px" data-star-jump="${m.id}" data-star-conv="${m.convId}"><div class="mid"><div class="nm">${esc(m.senderName)} <span class="star-ic">★</span></div><div class="pv">${esc(m.heart?'Heart':m.photo?'Photo':m.voice?'Voice note':(m.text||'').slice(0,90))} · ${esc(c?c.name:'')}</div></div><span style="color:var(--muted2);font-size:11px">${fmtTime(m.time)}</span></div>`}).join('')
@@ -1058,7 +1190,7 @@ $('backBtn').onclick=()=>{if(curConv)unlockedChats.delete(curConv);curConv=null;
 function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();if(!c)return;
  const other=c.type==='dm'?userById(c.members.find(id=>id!==S.me.id)):null;
  $('thName').textContent=c.name;
- $('thAv').innerHTML=c.type==='saved'?icon('bookmark'):c.type==='room'?icon('chat'):c.type==='group'?icon('users'):c.type==='channel'?icon('mega'):avInner(other||{name:c.name});
+ $('thAv').innerHTML=c.photo?`<img src="${c.photo}" alt="">`:c.type==='saved'?icon('bookmark'):c.type==='room'?icon('chat'):c.type==='group'?icon('users'):c.type==='channel'?icon('mega'):avInner(other||{name:c.name});
  const canPost=c.type!=='channel'||c.adminId===S.me.id;
  document.querySelector('.composer').style.display=canPost?'flex':'none';
  let foot=document.getElementById('channelFoot');
@@ -1097,7 +1229,12 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
   else{if(m.sticker)inner+=stickerSvg(m.sticker);
    if(m.location)inner+=`<a class="loc-card" href="https://www.google.com/maps?q=${m.location.lat},${m.location.lng}" target="_blank" rel="noopener"><span class="loc-map">${icon('mappin')}</span><b>${esc(m.location.label||'Shared location')}</b><br><small style="opacity:.75">${(+m.location.lat).toFixed(5)}, ${(+m.location.lng).toFixed(5)} · Open in Maps</small></a>`;
    if(m.contact)inner+=`<span class="contact-card"><span style="display:flex;align-items:center;gap:11px"><span class="avwrap" style="width:46px;height:46px;margin:0"><span class="ring noring" style="width:46px;height:46px;display:block"><span class="av" style="display:grid">${m.contact.avatar?`<img src="${m.contact.avatar}" alt="">`:initial(m.contact.name)}</span></span></span><span><b>${esc(m.contact.name)}</b>${vbadge(m.contact)}<br><small style="opacity:.75">@${esc(m.contact.username||'')}</small></span></span><button class="pbtn" style="margin:10px 0 0;padding:9px" data-contact-msg="${m.contact.userId}">Message</button></span>`;
-   if(m.photo)inner+=`<img src="${m.photo}" alt="Photo">`;
+   if(m.viewOnce&&!me)inner+=m.viewOnceOpened
+     ?`<span class="vo-btn" style="cursor:default"><span class="vo-ic">${icon('eyeoff')}</span><span>Opened<small>View once photo</small></span></span>`
+     :`<button class="vo-btn" data-viewonce="${m.id}"><span class="vo-ic">${icon('eyeoff')}</span><span>View once photo<small>Tap to open — one time only</small></span></button>`;
+   else if(m.photos&&m.photos.length)inner+=`<span class="album n${Math.min(m.photos.length,4)}">${m.photos.map(p=>`<img src="${p}" alt="Photo">`).join('')}</span>`
+     +(m.viewOnce?'<div class="edited" style="margin-top:5px">View once album</div>':'');
+   else if(m.photo)inner+=`<img src="${m.photo}" alt="Photo">`+(m.viewOnce?'<div class="edited" style="margin-top:5px">View once photo</div>':'');
    if(m.voice){const bars=Array.from({length:26},(_,i)=>{const h=6+Math.round(20*Math.abs(Math.sin(i*1.7+m.id.charCodeAt(i%m.id.length))));return `<i style="height:${h}px"></i>`}).join('');
     inner+=`<div class="wave" aria-hidden="true">${bars}</div><audio controls preload="metadata" src="${m.voice}"></audio><div class="speedrow"><button data-speed="0.7">Deep</button><button data-speed="1" class="on">1x</button><button data-speed="1.5">1.5x</button><button data-speed="2">2x</button><button data-transcribe="${m.id}">Transcribe</button></div><div class="translated" id="tr-${m.id}" style="display:none"></div>`}
    if(m.text){const eo=emojiOnly(m.text);inner+=eo?`<span class="e${eo}">${esc(m.text.trim())}</span>`:richText(m)}
@@ -1121,6 +1258,14 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
  lastMsgCount=msgs.length;
  // poll vote
  box.querySelectorAll('[data-poll]').forEach(b=>b.onclick=()=>api('/api/poll-vote',{msgId:b.dataset.poll,option:+b.dataset.opt}));
+ box.querySelectorAll('[data-viewonce]').forEach(b=>b.onclick=async e=>{e.stopPropagation();
+  const j=await api('/api/view-once',{msgId:b.dataset.viewonce});
+  if(!j.ok){toast(j.error||'Already opened');return}
+  const pics=j.photos&&j.photos.length?j.photos:[j.photo];
+  openSheet('<h3>View once photo</h3>'+pics.map(p=>`<img src="${p}" style="width:100%;border-radius:14px;margin-bottom:8px" alt="View once photo">`).join('')
+   +'<p style="color:var(--muted);font-size:13px;text-align:center">This photo cannot be opened again after you close it.</p>'
+   +'<button class="primary" style="max-width:none" id="voClose">Close</button>');
+  $('voClose').onclick=closeSheet});
  box.querySelectorAll('[data-translate]').forEach(el=>el.onclick=async e=>{e.stopPropagation();const m=msgs.find(x=>x.id===el.dataset.translate);if(!m)return;
   if(translations[m.id]){delete translations[m.id];renderThread(false);return}
   el.textContent='Translating...';
@@ -1174,6 +1319,7 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
   if(badge)longPress(badge,()=>{const list=m.reactionUsers||[];
    openSheet('<h3>Reactions</h3>'+(list.length?list.map(r=>`<div class="row" style="padding:9px 2px"><div class="avwrap" style="width:42px;height:42px"><div class="ring noring" style="width:42px;height:42px"><div class="av" style="font-size:15px">${initial(r.name)}</div></div></div><div class="mid"><div class="nm">${esc(r.name)}</div></div><span style="font-size:21px">${r.emoji}</span></div>`).join(''):'<div class="empty">No reactions yet</div>'))});
  });
+ renderQuickReplies(c,msgs);
  if(document.getElementById('scr-thread').classList.contains('on')){
   const lastM=msgs[msgs.length-1];const key=curConv+':'+(lastM?lastM.id:'');
   if(key!==lastSeenKey){lastSeenKey=key;clearTimeout(window._seenT);
@@ -1181,6 +1327,26 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
     api('/api/seen',{convId:curConv,seenIds:vanishIds})},400)}}
 }
 
+function renderQuickReplies(c,msgs){const row=$('quickRow');if(!row)return;
+ const canPost=c.type!=='channel'||c.adminId===S.me.id;
+ const last=[...msgs].reverse().find(m=>!m.unsent);
+ if(!canPost||!last||last.senderId===S.me.id||msgInput.value.trim()){row.classList.remove('on');row.innerHTML='';return}
+ const t=(last.text||'').toLowerCase();let sug;
+ if(last.poll)sug=['Voted!','Interesting poll','Let me think'];
+ else if(last.photo||(last.photos&&last.photos.length))sug=['Nice photo!','Love it','Send more'];
+ else if(last.voice)sug=['Heard it','Okay, got it','Replying soon'];
+ else if(/\b(hi|hello|hey|namaste)\b/.test(t))sug=['Hello!','Hi, how are you?','Hey!'];
+ else if(/kaise|how are you|kaisa/.test(t))sug=['I am good, you?','All good!','Great, thanks'];
+ else if(/thank|shukriya|dhanyavaad/.test(t))sug=['You are welcome','Anytime!','No problem'];
+ else if(/bye|good night|gn\b/.test(t))sug=['Bye!','Good night','Take care'];
+ else if(t.includes('?'))sug=['Yes','No','Let me check','Tell you in a bit'];
+ else sug=['Okay','Got it','Sounds good','Haha, nice'];
+ row.innerHTML=sug.map(x=>`<button data-quick-reply="${esc(x)}">${esc(x)}</button>`).join('');
+ row.classList.add('on');
+ row.querySelectorAll('[data-quick-reply]').forEach(b=>b.onclick=async()=>{
+  row.classList.remove('on');
+  const j=await api('/api/send',{convId:curConv,text:b.dataset.quickReply,vanish});
+  if(j.ok)renderThread(true);else toast(j.error||'Send failed')})}
 async function doLogout(){try{await api('/api/logout')}catch(e){}
  localStorage.removeItem('nobiSession');sessionStorage.removeItem('nobiSession');
  sessionId=null;S=null;curConv=null;if(es)es.close();$('authPass').value='';setAuthMode('login');show('scr-join');toast('Logged out')}
@@ -1280,7 +1446,7 @@ function updateReplyBar(){const bar=$('replyBar');
 $('replyCancel').onclick=()=>{replyTo=null;updateReplyBar()};
 /* composer */
 const msgInput=$('msgInput');
-function autoGrow(){msgInput.style.height='auto';msgInput.style.height=Math.min(msgInput.scrollHeight,110)+'px';
+function autoGrow(){const qr=$('quickRow');if(qr&&msgInput.value.trim())qr.classList.remove('on');msgInput.style.height='auto';msgInput.style.height=Math.min(msgInput.scrollHeight,110)+'px';
  const has=msgInput.value.trim().length>0;
  $('sendBtn').style.display=has?'block':'none';
  ['micBtn','galBtn','heartBtn','doodleBtn'].forEach(id=>$(id).style.display=has?'none':'grid');$('emojiBtn').style.display='grid'}
@@ -1322,6 +1488,8 @@ $('recCancel').onclick=()=>{finishRecording(false);toast('Voice note cancelled')
 $('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
  const members=c.members.map(id=>userById(id)).filter(Boolean);
  openSheet(`<h3>${esc(c.name)}</h3>
+ ${(c.type==='group'||c.type==='channel')&&c.adminId===S.me.id?`<button class="act" id="groupEditBtn">${icon('edit')}Edit group name, photo and description</button>`:''}
+ ${c.desc?`<p style="color:var(--muted);font-size:13.5px;line-height:1.5;margin:8px 4px">${esc(c.desc)}</p>`:''}
  <button class="act" id="vanishToggle">${icon('eyeoff')}Vanish mode: ${vanish?'ON (tap to turn off)':'OFF (tap to turn on)'}</button>
  <button class="act" id="pollBtn">${icon('poll')}Create poll</button>
  <button class="act" id="themeBtn">${icon('palette')}Chat theme (for everyone)</button>
@@ -1372,6 +1540,27 @@ $('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
   const rs=$('inviteReset');if(rs)rs.onclick=async()=>{await api('/api/invite-create',{convId:curConv,regenerate:true});closeSheet();toast('Invite link reset — old link will not work')}};
  const uf=$('unfollowBtn');if(uf)uf.onclick=async()=>{await api('/api/channel-follow',{convId:curConv,follow:false});
   closeSheet();curConv=null;show('scr-people');toast('Unfollowed channel')};
+ const geb=$('groupEditBtn');if(geb)geb.onclick=()=>{let gPhoto=null;
+  openSheet(`<h3>Edit group</h3>
+  <div style="text-align:center;margin-bottom:12px"><div class="avwrap" style="width:84px;height:84px;margin:0 auto"><div class="ring" style="width:84px;height:84px"><div class="av" id="geAv">${c.photo?`<img src="${c.photo}" alt="">`:icon('users')}</div></div></div>
+  <div style="margin-top:10px"><button class="pbtn" style="width:auto;margin:0;padding:8px 16px" id="gePhotoBtn">Change group photo</button></div></div>
+  <input type="file" id="geFile" accept="image/*" hidden>
+  <label class="ep-label" for="geName">Group name</label>
+  <input type="text" id="geName" maxlength="40" value="${esc(c.name)}">
+  <label class="ep-label" for="geDesc">Description</label>
+  <textarea id="geDesc" maxlength="160" rows="2" placeholder="What is this group about?">${esc(c.desc||'')}</textarea>
+  <div class="err" id="geErr"></div>
+  <button class="primary" style="max-width:none" id="geSave">Save group</button>`);
+  $('gePhotoBtn').onclick=()=>$('geFile').click();
+  $('geFile').onchange=()=>{const f=$('geFile').files[0];if(!f)return;const img=new Image();
+   img.onload=()=>{const sz=Math.min(img.width,img.height),cv=document.createElement('canvas');cv.width=cv.height=320;
+    cv.getContext('2d').drawImage(img,(img.width-sz)/2,(img.height-sz)/2,sz,sz,0,0,320,320);
+    gPhoto=cv.toDataURL('image/jpeg',0.85);$('geAv').innerHTML=`<img src="${gPhoto}" alt="">`;URL.revokeObjectURL(img.src)};
+   img.src=URL.createObjectURL(f)};
+  $('geSave').onclick=async()=>{const body={convId:curConv,name:$('geName').value.trim(),desc:$('geDesc').value.trim()};
+   if(gPhoto!==null)body.photo=gPhoto;
+   const j=await api('/api/group-edit',body);
+   if(j.ok){closeSheet();toast('Group updated')}else $('geErr').textContent=j.error||'Failed'}};
  $('vanishToggle').onclick=()=>{vanish=!vanish;closeSheet();toast(vanish?'Vanish mode ON — messages disappear after seen':'Vanish mode OFF')};
  $('themeBtn').onclick=()=>{const names={default:'Default',sunset:'Sunset',ocean:'Ocean',forest:'Forest',royal:'Royal',rose:'Rose',midnight:'Midnight',peach:'Peach'};
   openSheet('<h3>Chat theme</h3><p style="color:var(--muted);font-size:13px;margin:-6px 0 12px">The theme will show for everyone.</p><div class="theme-grid">'
@@ -1453,15 +1642,34 @@ $('attachBtn').onclick=()=>{if(!curConv)return;
 /* photo */
 function pickPhoto(){$('fileInput').click()}
 $('camBtn').onclick=pickPhoto;$('galBtn').onclick=pickPhoto;
-$('fileInput').onchange=()=>{const f=$('fileInput').files[0];if(!f||!curConv)return;
- const img=new Image();const url=URL.createObjectURL(f);
- img.onload=async()=>{const max=900;const scale=Math.min(1,max/Math.max(img.width,img.height));
-  const cv=document.createElement('canvas');cv.width=Math.round(img.width*scale);cv.height=Math.round(img.height*scale);
-  cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(url);
-  const data=cv.toDataURL('image/jpeg',0.82);
-  await api('/api/send',{convId:curConv,photo:data,text:msgInput.value.trim()||'',vanish});
-  msgInput.value='';autoGrow();renderThread(true)};
- img.src=url;$('fileInput').value=''};
+$('fileInput').onchange=async()=>{const files=[...$('fileInput').files].slice(0,10);$('fileInput').value='';
+ if(!files.length||!curConv)return;
+ if($('fileInput').files.length>10)toast('Maximum 10 photos in one album');
+ const shrink=f=>new Promise(resolve=>{const img=new Image();const url=URL.createObjectURL(f);
+  img.onload=()=>{const max=files.length>1?720:900;const scale=Math.min(1,max/Math.max(img.width,img.height));
+   const cv=document.createElement('canvas');cv.width=Math.round(img.width*scale);cv.height=Math.round(img.height*scale);
+   cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(url);
+   resolve(cv.toDataURL('image/jpeg',files.length>1?0.75:0.82))};
+  img.onerror=()=>{URL.revokeObjectURL(url);resolve(null)};img.src=url});
+ toast('Preparing photo'+(files.length>1?'s':'')+'...');
+ const pics=(await Promise.all(files.map(shrink))).filter(Boolean);
+ if(!pics.length){toast('Could not read that photo');return}
+ let viewOnce=false;
+ openSheet(`<h3>${pics.length>1?'Send '+pics.length+' photos':'Send photo'}</h3>
+ <div class="album n${Math.min(pics.length,4)}" style="margin-bottom:12px">${pics.map(p=>`<img src="${p}" alt="Photo preview">`).join('')}</div>
+ <input type="text" id="photoCaption" placeholder="Add a caption" maxlength="2000" value="${esc(msgInput.value.trim())}">
+ <div class="set-row" style="border:0;padding:8px 2px"><span>${icon('eyeoff')}</span>
+ <div class="mid">View once<small>Receiver can open it only one time</small></div>
+ <button class="switch" id="voToggle" aria-label="Toggle view once"></button></div>
+ <button class="primary" style="max-width:none" id="photoSend">Send${pics.length>1?' album':''}</button>`);
+ $('voToggle').onclick=()=>{viewOnce=!viewOnce;$('voToggle').classList.toggle('on',viewOnce)};
+ $('photoSend').onclick=async()=>{const caption=$('photoCaption').value.trim();closeSheet();
+  const body=pics.length>1?{convId:curConv,photos:pics,text:caption,vanish,viewOnce}
+   :{convId:curConv,photo:pics[0],text:caption,vanish,viewOnce};
+  const j=await api('/api/send',body);
+  if(j.ok){msgInput.value='';autoGrow();renderThread(true);
+   toast(viewOnce?'View once photo sent':pics.length>1?'Album sent':'Photo sent')}
+  else toast(j.error||'Photo send failed')}};
 /* emoji */
 const EMOJI_CATS={
  Recent:[],
