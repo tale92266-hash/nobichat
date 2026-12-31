@@ -198,6 +198,7 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 const $=id=>document.getElementById(id);
 const THEMES={default:'',sunset:'linear-gradient(180deg,#2b1055,#7597de)',ocean:'linear-gradient(180deg,#0f2027,#2c5364)',forest:'linear-gradient(180deg,#0b2e1f,#1d5c3f)',royal:'linear-gradient(180deg,#1a0533,#4a148c)',rose:'linear-gradient(180deg,#33081f,#7b1e4f)',midnight:'linear-gradient(180deg,#000428,#004e92)',peach:'linear-gradient(180deg,#3a1c12,#8a4b2a)'};
 const translations={};
+let lastSeenKey='';
 let S=null,sessionId=localStorage.nobiSession||null,curConv=null,replyTo=null,vanish=false,es=null,lastMsgCount=0;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const initial=n=>(n||'?').trim()[0]?.toUpperCase()||'?';
@@ -298,8 +299,7 @@ $('composeBtn').onclick=newMessage;$('composeBtn2').onclick=newMessage;
 async function openDM(userId){const j=await api('/api/dm',{userId});if(j.ok)openConv(j.convId)}
 /* ---------- Thread ---------- */
 function curConvObj(){return S?.convs.find(c=>c.id===curConv)}
-function openConv(id){curConv=id;replyTo=null;vanish=false;updateReplyBar();show('scr-thread');renderThread(true);
- api('/api/seen',{convId:id});setTimeout(()=>$('msgInput').focus(),350)}
+function openConv(id){curConv=id;replyTo=null;vanish=false;lastSeenKey='';updateReplyBar();show('scr-thread');renderThread(true);setTimeout(()=>$('msgInput').focus(),350)}
 $('backBtn').onclick=()=>{curConv=null;show('scr-inbox');renderInbox()};
 function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();if(!c)return;
  const other=c.type==='dm'?userById(c.members.find(id=>id!==S.me.id)):null;
@@ -353,7 +353,10 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
  box.querySelectorAll('[data-translate]').forEach(el=>el.onclick=async e=>{e.stopPropagation();const m=msgs.find(x=>x.id===el.dataset.translate);if(!m)return;
   if(translations[m.id]){delete translations[m.id];renderThread(false);return}
   el.textContent='Translating...';
-  const isHindi=/[\u0900-\u097F]/.test(m.text);
+  const ROMAN_HINDI=['kaise','kaisa','kaisi','ho','hai','hain','nahi','kya','kyun','kab','kahan','mera','meri','tum','aap','bhai','yaar','acha','accha','theek','thik','bahut','bhot','kuch','abhi','kal','aaj','raha','rahi','kar','karo','kr','mat','bhi','toh','aur','lekin','phir','fir','hoga','chahiye','batao','bolo','sun','dekh','ghar','khana','pani','chai','dost','pyaar','mohabbat','shukriya','dhanyavaad','namaste','samajh','pata','lagta','hota','hoti','gaya','gayi','aaya','aayi','diya','liya','karna','hona','wala','wali','sab','koi','kisi','uska','iska','unka','hamara','tumhara','apna','apni','zyada','jyada','kam','bada','chota','naya','purana','jaldi','dheere','sath','saath','bina','liye','baad','pehle','phle','upar','neeche','andar','bahar'];
+  const words=m.text.toLowerCase().replace(/[^a-z\s]/g,' ').split(/\s+/).filter(Boolean);
+  const romanHits=words.filter(w=>ROMAN_HINDI.includes(w)).length;
+  const isHindi=/[\u0900-\u097F]/.test(m.text)||(words.length>=2&&romanHits>=2)||(words.length===1&&romanHits===1);
   const j=await api('/api/translate',{text:m.text,from:isHindi?'hi':'en',to:isHindi?'en':'hi'});
   if(j.ok&&j.translated){translations[m.id]=j.translated;renderThread(false)}
   else{el.textContent='Translate';toast(j.error||'Translation failed — try again')}});
@@ -370,7 +373,9 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
   el.addEventListener('contextmenu',e=>{e.preventDefault();msgActions(m)});
   el.addEventListener('click',()=>{const now=Date.now();if(now-lastTap<320)api('/api/react',{msgId:m.id,emoji:'❤️'});lastTap=now});
  });
- if(document.getElementById('scr-thread').classList.contains('on'))api('/api/seen',{convId:curConv});
+ if(document.getElementById('scr-thread').classList.contains('on')){
+  const lastM=msgs[msgs.length-1];const key=curConv+':'+(lastM?lastM.id:'');
+  if(key!==lastSeenKey){lastSeenKey=key;api('/api/seen',{convId:curConv})}}
 }
 function msgActions(m){const me=m.senderId===S.me.id;
  if(m.unsent){openSheet('<h3>Message unsent</h3><p style="color:#a8a8a8;font-size:14px">This message was unsent for everyone.</p>');return}
@@ -389,7 +394,12 @@ function msgActions(m){const me=m.senderId===S.me.id;
   <button class="primary" style="max-width:none" id="editSave">Save</button>`);
   $('editInput').focus();$('editSave').onclick=async()=>{const j=await api('/api/edit',{msgId:m.id,text:$('editInput').value});
    if(j.ok)closeSheet();else toast(j.error||'Edit failed')}};
- const del=$('actDelete');if(del)del.onclick=async()=>{closeSheet();await api('/api/unsend',{msgId:m.id});toast('Message unsent for everyone')};
+ const del=$('actDelete');if(del)del.onclick=()=>{openSheet(`<h3>Unsend message?</h3>
+  <p style="color:#a8a8a8;font-size:14px;line-height:1.5">Ye message sabke liye hat jayega. Dusre ko sirf "unsent a message" dikhega.</p>
+  <button class="primary" style="max-width:none;background:#ff3b30" id="unsendGo">Unsend for everyone</button>
+  <button class="pbtn" id="unsendCancel">Cancel</button>`);
+  $('unsendCancel').onclick=closeSheet;
+  $('unsendGo').onclick=async()=>{closeSheet();await api('/api/unsend',{msgId:m.id});toast('Message unsent for everyone')}};
 }
 function updateReplyBar(){const bar=$('replyBar');
  if(replyTo){bar.classList.add('on');$('replyTxt').innerHTML=`Replying to <b>${esc(replyTo.senderName)}</b>: ${esc(replyTo.heart?'❤️':replyTo.photo?'📷 Photo':replyTo.text)}`}
@@ -442,8 +452,28 @@ $('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
  <button class="act" id="pollBtn">📊 Create poll</button>
  <button class="act" id="themeBtn">🎨 Chat theme</button>
  <div class="sec" style="padding-left:4px">Members</div>
+ ${c.type==='group'?'<button class="act" id="groupAddBtn">➕ Add people</button><button class="act red" id="groupLeaveBtn">🚪 Leave group</button>':''}
  ${members.map(u=>`<div class="row" style="padding:7px 2px"><div class="avwrap" style="width:42px;height:42px"><div class="ring ${u.active?'':'noring'}" style="width:42px;height:42px"><div class="av" style="font-size:15px">${initial(u.name)}</div></div></div>
- <div class="mid"><div class="nm">${esc(u.name)}${u.id===S.me.id?' (You)':''}</div><div class="pv">${u.active?'Active now':'Offline'}</div></div></div>`).join('')}`);
+ <div class="mid"><div class="nm">${esc(u.name)}${u.id===S.me.id?' (You)':''}</div><div class="pv">${u.active?'Active now':'Offline'}</div></div>${c.type==='group'&&u.id!==S.me.id?`<button class="pbtn red" style="width:auto;margin:0;padding:7px 13px" data-remove="${u.id}">Remove</button>`:''}</div>`).join('')}`);
+ document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=async()=>{
+  const j=await api('/api/group-remove',{convId:curConv,userId:b.dataset.remove});
+  if(j.ok){closeSheet();toast('Removed from group')}else toast(j.error||'Failed')});
+ const gab=$('groupAddBtn');if(gab)gab.onclick=()=>{const outsiders=S.users.filter(u=>!c.members.includes(u.id));
+  if(!outsiders.length){toast('Sab log already group me hain');return}
+  openSheet('<h3>Add people</h3>'+outsiders.map(u=>`<div class="row" style="padding:8px 2px" data-add="${u.id}">
+   <div class="avwrap" style="width:46px;height:46px"><div class="ring ${u.active?'':'noring'}" style="width:46px;height:46px"><div class="av" style="font-size:17px">${initial(u.name)}</div></div></div>
+   <div class="mid"><div class="nm">${esc(u.name)}</div><div class="pv">${u.active?'Active now':'Offline'}</div></div>
+   <span style="color:#0095f6;font-weight:700">Add</span></div>`).join(''));
+  document.querySelectorAll('[data-add]').forEach(el=>el.onclick=async()=>{
+   const j=await api('/api/group-add',{convId:curConv,userId:el.dataset.add});
+   if(j.ok){closeSheet();toast('Added to group')}else toast(j.error||'Failed')})};
+ const glb=$('groupLeaveBtn');if(glb)glb.onclick=()=>{openSheet(`<h3>Leave group?</h3>
+  <p style="color:#a8a8a8;font-size:14px">Tum is group se bahar ho jaoge.</p>
+  <button class="primary" style="max-width:none;background:#ff3b30" id="leaveGo">Leave group</button>
+  <button class="pbtn" id="leaveCancel">Cancel</button>`);
+  $('leaveCancel').onclick=closeSheet;
+  $('leaveGo').onclick=async()=>{const j=await api('/api/group-leave',{convId:curConv});
+   closeSheet();if(j.ok){curConv=null;show('scr-inbox');renderInbox();toast('Left the group')}else toast(j.error||'Failed')}};
  $('vanishToggle').onclick=()=>{vanish=!vanish;closeSheet();toast(vanish?'Vanish mode ON — messages disappear after seen 👻':'Vanish mode OFF')};
  $('themeBtn').onclick=()=>{const names={default:'Default',sunset:'Sunset',ocean:'Ocean',forest:'Forest',royal:'Royal',rose:'Rose',midnight:'Midnight',peach:'Peach'};
   openSheet('<h3>🎨 Chat theme</h3><p style="color:#a8a8a8;font-size:13px;margin:-6px 0 12px">Theme dono taraf dikhega.</p><div class="theme-grid">'
