@@ -101,20 +101,24 @@ const server=http.createServer((req,res)=>{
    pushToMembers(convId);return json(200,{ok:true,state:state(me.id)})}
   if(p==='/api/translate'){const text=String(d.text||'').trim().slice(0,500);if(!text)return json(400,{ok:false,error:'Nothing to translate'});
    const from=d.from==='hi'?'hi':'en',to=d.to==='hi'?'hi':'en';if(from===to)return json(400,{ok:false,error:'Same language'});
-   const q=encodeURIComponent(text);
-   https.get(`https://api.mymemory.translated.net/get?q=${q}&langpair=${from}|${to}`,{timeout:12000},r=>{
-    let body='';r.on('data',c=>body+=c);r.on('end',()=>{try{const j=JSON.parse(body);
-     const t=j.responseData&&j.responseData.translatedText;
-     if(t&&!/QUERY LENGTH LIMIT|INVALID|NO QUERY|MYMEMORY WARNING|USAGELIMITS/i.test(t))return json(200,{ok:true,translated:t});
-     return json(502,{ok:false,error:'Free translation limit reached for today — try again later'});
-    }catch{return json(502,{ok:false,error:'Translation service unavailable'})}});
-   }).on('error',()=>json(502,{ok:false,error:'Translation service unavailable — check connection'}))
-   .on('timeout',function(){this.destroy();json(502,{ok:false,error:'Translation timed out'})});
+   const q=encodeURIComponent(text);let done=false;
+   const finish=(code,obj)=>{if(done)return;done=true;json(code,obj)};
+   const myMemory=()=>{https.get(`https://api.mymemory.translated.net/get?q=${q}&langpair=${from}|${to}`,{timeout:12000},r=>{
+     let body='';r.on('data',c=>body+=c);r.on('end',()=>{try{const j=JSON.parse(body);
+      const t=j.responseData&&j.responseData.translatedText;
+      if(t&&!/QUERY LENGTH LIMIT|INVALID|NO QUERY|MYMEMORY WARNING|USAGELIMITS/i.test(t))return finish(200,{ok:true,translated:t});
+      return finish(502,{ok:false,error:'Free translation limit reached for today — try again later'});
+     }catch{return finish(502,{ok:false,error:'Translation service unavailable'})}});
+    }).on('error',()=>finish(502,{ok:false,error:'Translation service unavailable — check connection'}))
+    .on('timeout',function(){this.destroy();finish(502,{ok:false,error:'Translation timed out'})})};
+   https.get(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${from}&tl=${to}&dt=t&q=${q}`,
+    {timeout:12000,headers:{'User-Agent':'Mozilla/5.0'}},r=>{
+     let body='';r.on('data',c=>body+=c);r.on('end',()=>{try{const j=JSON.parse(body);
+      const t=(j[0]||[]).map(x=>x[0]).join('');
+      if(t)return finish(200,{ok:true,translated:t});myMemory();
+     }catch{myMemory()}});
+    }).on('error',myMemory).on('timeout',function(){this.destroy();myMemory()});
    return}
-  if(p==='/api/poll-vote'){if(!msg||!msg.poll)return json(404,{ok:false});const i=+d.option;
-   if(!msg.poll.options[i])return json(400,{ok:false});
-   msg.poll.options.forEach(o=>o.votes=o.votes.filter(v=>v!==me.id));msg.poll.options[i].votes.push(me.id);
-   pushToMembers(msg.convId);return json(200,{ok:true,state:state(me.id)})}
   return json(404,{ok:false})});return}
  const file=url.pathname==='/'?'index.html':url.pathname.slice(1);
  const fp=path.join(__dirname,'public',file);
