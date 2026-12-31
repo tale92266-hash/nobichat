@@ -29,7 +29,7 @@ const server=http.createServer((req,res)=>{
   req.on('close',()=>{clients.delete(cl);clearInterval(hb)});return}
  if(req.method==='POST'&&url.pathname.startsWith('/api/')){let b='';req.on('data',c=>{b+=c;if(b.length>3e6)req.destroy()});req.on('end',()=>{
   let d={};try{d=JSON.parse(b)}catch{}
-  const json=(code,obj)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))};
+  const json=(code,obj)=>{const body=JSON.stringify(obj);res.writeHead(code,{'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)});res.end(body)};
   const p=url.pathname;
   if(p==='/api/join'){const name=String(d.name||'').trim().slice(0,30);if(!name)return json(400,{ok:false,error:'Name required'});
    if([...users.values()].some(u=>u.name.toLowerCase()===name.toLowerCase()))return json(409,{ok:false,error:'Name already taken, choose another'});
