@@ -207,6 +207,25 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 .sheet textarea{width:100%;background:var(--surface);border:1px solid var(--border2);color:var(--text);border-radius:11px;padding:13px 14px;font-size:15px;outline:none;margin-bottom:10px;resize:none;font-family:inherit}
 .qr-card{background:linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5);border-radius:20px;padding:22px;text-align:center;color:#fff}
 .qr-box{background:#fff;border-radius:14px;padding:14px;display:inline-block}
+.ring.viewed{background:var(--border2)}.ring.cf{background:linear-gradient(45deg,#2ee66b,#00a884)}
+.story-ov{position:fixed;inset:0;z-index:95;background:#000;display:none;flex-direction:column}
+.story-ov.on{display:flex}.story-bars{display:flex;gap:4px;padding:calc(12px + env(safe-area-inset-top)) 12px 8px}
+.story-bars i{flex:1;height:3px;border-radius:99px;background:#ffffff44;overflow:hidden;position:relative}
+.story-bars i b{position:absolute;inset:0;background:#fff;transform-origin:left;transform:scaleX(0)}
+.story-bars i.done b{transform:scaleX(1)}.story-bars i.now b{animation:sbar 5s linear forwards}
+@keyframes sbar{to{transform:scaleX(1)}}
+.story-head{display:flex;align-items:center;gap:10px;padding:4px 14px;color:#fff}
+.story-body{flex:1;display:grid;place-items:center;color:#fff;text-align:center;padding:24px;position:relative;overflow:hidden}
+.story-body img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.story-txt{position:relative;font-size:30px;font-weight:800;line-height:1.3;max-width:90%;text-shadow:0 2px 18px rgba(0,0,0,.45)}
+.story-foot{display:flex;gap:8px;padding:12px 14px calc(14px + env(safe-area-inset-bottom))}
+.story-foot input{flex:1;background:transparent;border:1.5px solid #ffffff88;border-radius:99px;color:#fff;padding:12px 16px;font-size:15px;outline:none;min-width:0}
+.story-foot input::placeholder{color:#ffffffbb}
+.story-foot button{background:none;border:0;color:#fff;font-weight:700;font-size:15px}
+.pin-dots{display:flex;gap:14px;justify-content:center;margin:18px 0}.pin-dots i{width:15px;height:15px;border-radius:50%;border:2px solid var(--muted2)}
+.pin-dots i.on{background:var(--accent);border-color:var(--accent)}
+.pin-pad{display:grid;grid-template-columns:repeat(3,72px);gap:12px;justify-content:center}
+.pin-pad button{width:72px;height:72px;border-radius:50%;border:0;background:var(--surface);color:var(--text);font-size:24px;font-weight:700}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .call-ov{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.82);backdrop-filter:blur(8px)}
 .call-ov.on{display:flex}.call-card{width:min(92vw,380px);text-align:center;color:#fff;padding:28px 20px;border-radius:26px;background:var(--surface);color:var(--text);box-shadow:0 24px 60px rgba(0,0,0,.45)}
@@ -304,6 +323,13 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 <button class="call-btn red" id="callEndBtn" title="End call" aria-label="End call"></button>
 </div></div></div>
 <audio id="callRemoteAudio" autoplay></audio>
+<div class="story-ov" id="storyOv"><div class="story-bars" id="storyBars"></div>
+<div class="story-head"><div class="avwrap" style="width:40px;height:40px;margin:0"><div class="ring" style="width:40px;height:40px"><div class="av" id="storyAv" style="font-size:15px">S</div></div></div>
+<div style="flex:1;min-width:0"><b id="storyName"></b> <span id="storyTime" style="color:#ffffffaa;font-size:13px"></span><div id="storyAud" style="font-size:12px;color:#2ee66b"></div></div>
+<button class="iconbtn" id="storyViewersBtn" title="Viewers" aria-label="Story viewers" style="color:#fff"></button>
+<button class="iconbtn" id="storyClose" title="Close" aria-label="Close story" style="color:#fff"></button></div>
+<div class="story-body" id="storyBody"></div>
+<div class="story-foot" id="storyFoot"><input id="storyReply" placeholder="Reply to story..."><button id="storySend">Send</button></div></div>
 <div class="sheet-bg" id="sheetBg"><div class="sheet" id="sheetBox"></div></div>
 <div id="toast"></div>
 <script>
@@ -347,6 +373,8 @@ bookmark:'<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
 star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
 forward:'<polyline points="15 17 20 12 15 7"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/>',
 checkcheck:'<path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/>',
+mega:'<path d="M3 11v3l4 1 2 5h2l-1.8-5.2L21 18V5L7 10H3z"/><path d="M21 5v13"/>',
+clock2:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
 hand:'<path d="M18 11V6.5a1.5 1.5 0 0 0-3 0V11m0-5.5v-2a1.5 1.5 0 0 0-3 0V11m0-7.5a1.5 1.5 0 0 0-3 0V12m6-1a1.5 1.5 0 0 1 3 0v3c0 4-2.5 7-7 7s-6-2-8-6l-1.2-2.8A1.6 1.6 0 0 1 6.5 11L8 13V6.5a1.5 1.5 0 0 1 3 0"/>'
 };
 const icon=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]||''}</svg>`;
@@ -402,7 +430,12 @@ function richText(m){let h=esc(m.text).replace(/\n/g,'<br>');
  h=h.replace(/@([a-z0-9_.]{3,20})/gi,(full,un)=>{const u=S.users.find(x=>(x.username||'').toLowerCase()===un.toLowerCase());
   return u?'<span class="mention">@'+esc(un)+'</span>':full});
  return h}
+let _inviteChecked=false;
 function applyState(st){const prev=S;S=st;
+ if(!_inviteChecked){_inviteChecked=true;const code=new URLSearchParams(location.search).get('invite');
+  if(code){history.replaceState(null,'',location.pathname);
+   setTimeout(async()=>{const j=await api('/api/join-invite',{code});
+    if(j.ok){openConv(j.convId);toast('Joined via invite link')}else toast(j.error||'Invite link invalid')},600)}}
  if(prev&&localStorage.nobiNotif==='1'&&'Notification'in window&&Notification.permission==='granted'){
   const fresh=st.messages.filter(m=>m.senderId!==st.me.id&&m.id!==_lastSeenMsgId);
   const last=fresh[fresh.length-1];
@@ -462,17 +495,32 @@ function renderInbox(){if(!S)return;$('myNameHdr').textContent=S.me.username?'@'
  const q=($('inboxSearch').value||'').toLowerCase();
  // Notes row: apna note pehle, phir doston ke notes
  const noted=S.users.filter(u=>u.id!==S.me.id&&u.note);
- $('notesRow').innerHTML=`<div class="note" id="myNote"><div class="bubble-note">${esc(S.me.note||'Share a note')}</div>
+ const storyUsers=[];const seenSU=new Set();
+ (S.stories||[]).forEach(st=>{if(!seenSU.has(st.userId)){seenSU.add(st.userId);storyUsers.push(st.userId)}});
+ const myStories=(S.stories||[]).filter(st=>st.userId===S.me.id);
+ const storyCircle=uid=>{const list=(S.stories||[]).filter(st=>st.userId===uid);const u=userById(uid)||{name:list[0]?.name,avatar:list[0]?.avatar};
+  const unviewed=list.some(st=>!st.viewed);const cf=list.some(st=>st.audience==='close');
+  return `<div class="note" data-story-user="${uid}"><div class="bubble-note">${cf?'Close friends':'Story'}</div>
+  <div class="avwrap"><div class="ring ${cf?'cf':unviewed?'':'viewed'}"><div class="av">${avInner(u)}</div></div></div><small>${esc(uid===S.me.id?'Your story':u.name)}</small></div>`};
+ $('notesRow').innerHTML=(myStories.length?storyCircle(S.me.id):
+  `<div class="note" id="addStory"><div class="bubble-note">Add story</div>
+  <div class="avwrap"><div class="ring noring"><div class="av">${avInner(S.me)}</div></div>
+  <div class="dot" style="background:var(--accent);display:grid;place-items:center;color:#fff;font-size:11px;font-weight:800">+</div></div><small>Your story</small></div>`)
+  +storyUsers.filter(id=>id!==S.me.id).map(storyCircle).join('')
+  +`<div class="note" id="myNote"><div class="bubble-note">${esc(S.me.note||'Share a note')}</div>
   <div class="avwrap"><div class="ring noring"><div class="av">${avInner(S.me)}</div></div><div class="dot"></div></div><small>Your note</small></div>`
   +noted.map(u=>`<div class="note" data-note-user="${u.id}"><div class="bubble-note">${esc(u.note)}</div>
   <div class="avwrap"><div class="ring"><div class="av">${avInner(u)}</div></div>${u.active?'<div class="dot"></div>':''}</div><small>${esc(u.name)}</small></div>`).join('');
+ const as=$('addStory');if(as)as.onclick=addStorySheet;
+ document.querySelectorAll('[data-story-user]').forEach(el=>el.onclick=()=>openStory(el.dataset.storyUser));
  $('myNote').onclick=shareNote;
  document.querySelectorAll('[data-note-user]').forEach(el=>el.onclick=()=>openDM(el.dataset.noteUser));
  const convs=S.convs.filter(c=>(!q||c.name.toLowerCase().includes(q))&&(!c.archived||q)).sort((a,b)=>(b.pinnedChat-a.pinnedChat)||(b.updated-a.updated));
  $('chatList').innerHTML=convs.length?convs.map(c=>{
   const other=c.type==='dm'?userById(c.members.find(id=>id!==S.me.id)):null;
   const active=other?other.active:c.type==='room';const pvName=c.type==='saved'?'Saved messages':c.name;
-  const pv=c.typing.length?`<span class="typing-txt">typing...</span>`
+  const locked=isChatLocked(c.id);
+  const pv=locked?'Locked chat':c.typing.length?`<span class="typing-txt">typing...</span>`
    :c.last?esc((c.last.senderId===S.me.id?'You: ':'')+c.last.text)+(c.last?' · '+fmtTime(c.last.time):'')
    :'Say hello';
   return`<div class="row-wrap"><div class="row-actions">
@@ -480,9 +528,9 @@ function renderInbox(){if(!S)return;$('myNameHdr').textContent=S.me.username?'@'
    <button style="background:#8e8e8e" data-rowact="mute" data-conv2="${c.id}">${icon('eyeoff')}${c.muted?'Unmute':'Mute'}</button>
    <button style="background:#d62976" data-rowact="archive" data-conv2="${c.id}">${icon('trash')}${c.archived?'Unarchive':'Archive'}</button></div>
   <div class="row row-inner ${c.unread?'unread':''}" data-conv="${c.id}">
-   <div class="avwrap"><div class="ring ${active?'':'noring'}"><div class="av">${c.type==='saved'?icon('bookmark'):c.type==='room'?icon('chat'):c.type==='group'?icon('users'):avInner(other||{name:c.name})}</div></div>${active?'<div class="dot"></div>':''}</div>
+   <div class="avwrap"><div class="ring ${active?'':'noring'}"><div class="av">${c.type==='saved'?icon('bookmark'):c.type==='room'?icon('chat'):c.type==='group'?icon('users'):c.type==='channel'?icon('mega'):avInner(other||{name:c.name})}</div></div>${active?'<div class="dot"></div>':''}</div>
    <div class="mid"><div class="nm">${esc(c.name)}</div><div class="pv">${pv}</div></div>
-   ${c.muted?`<span style="color:var(--muted2)">${icon('eyeoff')}</span>`:''}${c.pinnedChat?`<span style="color:var(--accent)">${icon('pin')}</span>`:''}${c.mentionUnread?`<span class="badge" style="background:#d62976" title="You were mentioned">@</span>`:''}${c.unread?`<div class="badge">${c.unread}</div>`:''}</div></div>`}).join('')
+   ${locked?`<span style="color:var(--accent)">${icon('lock')}</span>`:''}${c.muted?`<span style="color:var(--muted2)">${icon('eyeoff')}</span>`:''}${c.pinnedChat?`<span style="color:var(--accent)">${icon('pin')}</span>`:''}${c.mentionUnread?`<span class="badge" style="background:#d62976" title="You were mentioned">@</span>`:''}${c.unread?`<div class="badge">${c.unread}</div>`:''}</div></div>`}).join('')
   :`<div class="empty"><div>${icon('chat')}</div>No chats found.<br>Tap the compose icon to start one.</div>`;
  document.querySelectorAll('[data-rowact]').forEach(b=>b.onclick=async e=>{e.stopPropagation();
   const c=S.convs.find(x=>x.id===b.dataset.conv2);const act=b.dataset.rowact;
@@ -519,13 +567,15 @@ function chatRowMenu(c){openSheet(`<h3>${esc(c.name)}</h3>
  <button class="act" id="crmPin">${icon('pin')}${c.pinnedChat?'Unpin':'Pin'} chat</button>
  <button class="act" id="crmMute">${icon('eyeoff')}${c.muted?'Unmute':'Mute'} notifications</button>
  <button class="act" id="crmUnread">${icon('chat')}Mark as unread</button>
+ <button class="act" id="crmLock">${icon('lock')}${isChatLocked(c.id)?'Remove chat lock':'Lock chat with PIN'}</button>
  <button class="act" id="crmArchive">${icon('trash')}${c.archived?'Unarchive':'Archive'} chat</button>`);
+ $('crmLock').onclick=()=>toggleChatLock(c);
  const go=async(body,msg)=>{closeSheet();await api('/api/conv-pref',{convId:c.id,...body});toast(msg)};
  $('crmPin').onclick=()=>go({pin:!c.pinnedChat},c.pinnedChat?'Chat unpinned':'Chat pinned');
  $('crmMute').onclick=()=>go({mute:!c.muted},c.muted?'Chat unmuted':'Chat muted');
  $('crmUnread').onclick=()=>go({markUnread:true},'Marked as unread');
  $('crmArchive').onclick=()=>go({archive:!c.archived},c.archived?'Chat unarchived':'Chat archived')}
-function profilePreview(u){if(!u)return;const blocked=(S.me.blocked||[]).includes(u.id);
+function profilePreview(u){if(!u)return;if(u.id!==S.me.id)api('/api/profile-view',{userId:u.id});const blocked=(S.me.blocked||[]).includes(u.id);
  const chats=S.convs.filter(c=>c.members.includes(u.id)).length;
  const groups=S.convs.filter(c=>c.type==='group'&&c.members.includes(u.id)).length;
  openSheet(`<div style="padding:4px 0">
@@ -554,11 +604,24 @@ function longPress(el,fn){let t=null;el.addEventListener('touchstart',()=>{t=set
 function renderPeople(){if(!S)return;const q=($('peopleSearch').value||'').toLowerCase();
  const list=S.users.filter(u=>u.id!==S.me.id&&(!q||(u.name.toLowerCase().includes(q)||(u.username||'').includes(q))))
   .sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name));
- $('peopleList').innerHTML=(list.length?`<div class="sec">Active now</div>`:'')+ (list.length?list.map(u=>`
+ const chans=S.channels||[];
+ const chanHtml=chans.length?`<div class="sec">Broadcast channels</div>`+chans.map(ch=>`
+  <div class="row" data-channel="${ch.id}"><div class="avwrap"><div class="ring noring"><div class="av">${icon('mega')}</div></div></div>
+  <div class="mid"><div class="nm">${esc(ch.name)}</div><div class="pv">${ch.followers} follower${ch.followers===1?'':'s'} · by ${esc(ch.adminName)}${ch.desc?' · '+esc(ch.desc):''}</div></div>
+  <button class="pbtn" style="width:auto;margin:0;padding:9px 16px" data-follow="${ch.id}">${ch.following?'Following':'Follow'}</button></div>`).join(''):'';
+ $('peopleList').innerHTML=chanHtml+(list.length?`<div class="sec">Active now</div>`:'')+ (list.length?list.map(u=>`
   <div class="row" data-person="${u.id}"><div class="avwrap"><div class="ring ${u.active?'':'noring'}"><div class="av">${avInner(u)}</div></div>${u.active?'<div class="dot"></div>':''}</div>
   <div class="mid"><div class="nm">${esc(u.name)}</div><div class="pv">${u.username?'@'+esc(u.username)+' · ':''}${u.note?esc(u.note):lastSeenText(u)}</div></div>
   <button class="pbtn" style="width:auto;margin:0;padding:9px 16px" data-msg="${u.id}">Message</button></div>`).join('')
   :`<div class="empty"><div>${icon('users')}</div>No one else is here yet.<br>Share the link with your people!</div>`);
+ document.querySelectorAll('[data-follow]').forEach(b=>b.onclick=async e=>{e.stopPropagation();
+  const ch=(S.channels||[]).find(x=>x.id===b.dataset.follow);
+  const j=await api('/api/channel-follow',{convId:ch.id,follow:!ch.following});
+  if(j.ok)toast(ch.following?'Unfollowed channel':'Following channel')});
+ document.querySelectorAll('[data-channel]').forEach(el=>el.onclick=async()=>{
+  const ch=(S.channels||[]).find(x=>x.id===el.dataset.channel);
+  if(!ch.following){const j=await api('/api/channel-follow',{convId:ch.id,follow:true});if(!j.ok)return}
+  openConv(ch.id)});
  document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=e=>{e.stopPropagation();openDM(b.dataset.msg)});
  document.querySelectorAll('[data-person]').forEach(el=>el.onclick=()=>openDM(el.dataset.person));
 }
@@ -604,6 +667,10 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
  <div class="set-row" id="wallpaperRow" style="cursor:pointer"><span>${icon('image')}</span><div class="mid">Default wallpaper<small>For chats without a theme</small></div><span style="color:var(--muted2)">${esc(S.me.wallpaper||'Default')}</span></div>
  <div class="set-row"><span>${icon('chat')}</span><div class="mid">Language<small>English</small></div></div>
  <div class="set-row"><span>${icon('lock')}</span><div class="mid">Who can DM me<small>${priv.dm==='nobody'?'Nobody new':'Everyone'}</small></div><button class="switch ${priv.dm!=='nobody'?'on':''}" id="setDm" aria-label="Toggle who can DM"></button></div>
+ <div class="set-row" id="closeFriendsRow" style="cursor:pointer"><span>${icon('users')}</span><div class="mid">Close friends<small>${(S.closeFriends||[]).length} people · green-ring stories</small></div></div>
+ <div class="set-row" id="visitorsRow" style="cursor:pointer"><span>${icon('eyeoff')}</span><div class="mid">Profile visitors<small>${(S.profileVisitors||[]).length} recent</small></div></div>
+ <div class="set-row" id="reminderRow" style="cursor:pointer"><span>${icon('clock')}</span><div class="mid">Set a reminder<small>Remind yourself later</small></div></div>
+ <div class="set-row" id="channelRow" style="cursor:pointer"><span>${icon('mega')}</span><div class="mid">Create broadcast channel<small>Post for your followers</small></div></div>
  <div class="set-row" id="blockedRow" style="cursor:pointer"><span>${icon('ban')}</span><div class="mid">Blocked<small>${(S.me.blocked||[]).length} blocked</small></div><span style="color:var(--muted2)">${icon('back')}</span></div>
  <div class="set-row" id="starredRow" style="cursor:pointer"><span>${icon('star')}</span><div class="mid">Starred messages<small>${(S.starred||[]).length} starred</small></div></div>
  <div class="set-row" id="savedRow" style="cursor:pointer"><span>${icon('bookmark')}</span><div class="mid">Saved messages<small>Message yourself</small></div></div>
@@ -619,6 +686,10 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
  $('setOnline').onclick=async()=>{await api('/api/privacy',{online:priv.online===false});toast('Privacy updated')};
  $('setSeen').onclick=async()=>{await api('/api/privacy',{seen:priv.seen===false});toast('Privacy updated')};
  $('blockedRow').onclick=showBlocked;
+ $('closeFriendsRow').onclick=closeFriendsSheet;
+ $('visitorsRow').onclick=visitorsSheet;
+ $('reminderRow').onclick=reminderSheet;
+ $('channelRow').onclick=createChannelSheet;
  $('setDm').onclick=async()=>{await api('/api/privacy',{dm:priv.dm==='nobody'?'everyone':'nobody'});toast('Privacy updated')};
  $('accentRow').onclick=()=>{const colors=['#0095f6','#d62976','#7c3aed','#00a884','#fa7e1e','#e1306c','#2ee66b','#111111'];
   openSheet('<h3>Accent colour</h3><div style="display:flex;gap:12px;flex-wrap:wrap;padding:6px 0">'
@@ -663,9 +734,154 @@ function shareNote(){openSheet(`<h3>Share a note</h3><input type="text" id="note
  <button class="primary" style="max-width:none" id="noteSave">Share</button>`);
  $('noteInput').focus();$('noteSave').onclick=async()=>{await api('/api/note',{text:$('noteInput').value});closeSheet();toast('Note shared for 24 hours')}}
 $('shareNoteBtn').onclick=shareNote;
+
+/* ---------- Stories / Close friends / Channels / Lock ---------- */
+const unlockedChats=new Set();
+function lockKey(id){return 'nobiLock:'+(S?S.me.id:'')+':'+id}
+function isChatLocked(id){try{return !!localStorage.getItem(lockKey(id))}catch(e){return false}}
+async function pinHash(pin){try{const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('nobichat:'+pin));
+ return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('')}
+ catch(e){let h=0;for(const ch of pin)h=(h*31+ch.charCodeAt(0))>>>0;return 'h'+h}}
+function pinPad(title,sub,onDone){let pin='';
+ openSheet(`<div style="text-align:center;padding:6px 0"><div style="display:grid;place-items:center;color:var(--accent)">${icon('lock')}</div>
+ <h3 style="margin:10px 0 4px">${esc(title)}</h3><p style="color:var(--muted);font-size:13.5px;margin:0">${esc(sub)}</p>
+ <div class="pin-dots" id="pinDots">${'<i></i>'.repeat(4)}</div><div class="err" id="pinErr"></div>
+ <div class="pin-pad">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(n=>n===''?'<span></span>':`<button data-pin="${n}" aria-label="PIN ${n}">${n}</button>`).join('')}</div></div>`);
+ const draw=()=>{document.querySelectorAll('#pinDots i').forEach((d,i)=>d.classList.toggle('on',i<pin.length))};
+ document.querySelectorAll('[data-pin]').forEach(b=>b.onclick=async()=>{const v=b.dataset.pin;
+  if(v==='⌫')pin=pin.slice(0,-1);else if(pin.length<4)pin+=v;
+  draw();if(pin.length===4){const ok=await onDone(pin);
+   if(!ok){$('pinErr').textContent='Wrong PIN, try again';pin='';setTimeout(draw,250)}}})}
+function pinPrompt(convId,okFn){pinPad('Chat locked','Enter your 4-digit PIN',async pin=>{
+ if(await pinHash(pin)===localStorage.getItem(lockKey(convId))){closeSheet();okFn();return true}return false})}
+function toggleChatLock(c){if(isChatLocked(c.id)){
+  pinPad('Remove chat lock','Enter PIN to remove the lock',async pin=>{
+   if(await pinHash(pin)===localStorage.getItem(lockKey(c.id))){
+    localStorage.removeItem(lockKey(c.id));unlockedChats.delete(c.id);closeSheet();renderInbox();toast('Chat lock removed');return true}return false})}
+ else{let first='';
+  pinPad('Set chat PIN','Choose a 4-digit PIN for this chat',async pin=>{first=pin;
+   pinPad('Confirm PIN','Enter the same PIN again',async pin2=>{
+    if(pin2!==first){toast('PINs did not match');closeSheet();return true}
+    localStorage.setItem(lockKey(c.id),await pinHash(pin2));unlockedChats.delete(c.id);
+    closeSheet();renderInbox();toast('Chat locked');return true});return true})}}
+function addStorySheet(){let photoData=null,audience='everyone';
+ openSheet(`<h3>Add to story</h3>
+ <textarea id="storyText" rows="3" maxlength="200" placeholder="Write something for your story..."></textarea>
+ <div id="storyPrev" style="display:none;margin-bottom:10px"><img id="storyPrevImg" style="width:100%;border-radius:14px" alt="Story photo"></div>
+ <input type="file" id="storyFile" accept="image/*" hidden>
+ <button class="pbtn" id="storyPhotoBtn">${'Add a photo'}</button>
+ <div class="sec" style="padding-left:2px">Who can see</div>
+ <button class="act" id="audEveryone">${icon('users')}Everyone <span id="audECheck" style="color:var(--accent);font-weight:800">✓</span></button>
+ <button class="act" id="audClose">${icon('lock')}Close friends only <span id="audCCheck" style="color:#2ee66b;font-weight:800"></span>
+ <div style="color:var(--muted);font-size:12.5px;margin-left:30px">${(S.closeFriends||[]).length} close friends</div></button>
+ <button class="primary" style="max-width:none" id="storyPost">Share story</button>
+ <p style="color:var(--muted2);font-size:12px;text-align:center">Stories disappear after 24 hours.</p>`);
+ const setAud=a=>{audience=a;$('audECheck').textContent=a==='everyone'?'✓':'';$('audCCheck').textContent=a==='close'?'✓':''};
+ $('audEveryone').onclick=()=>setAud('everyone');$('audClose').onclick=()=>setAud('close');
+ $('storyPhotoBtn').onclick=()=>$('storyFile').click();
+ $('storyFile').onchange=()=>{const f=$('storyFile').files[0];if(!f)return;const img=new Image();
+  img.onload=()=>{const max=900,scale=Math.min(1,max/Math.max(img.width,img.height));
+   const cv=document.createElement('canvas');cv.width=Math.round(img.width*scale);cv.height=Math.round(img.height*scale);
+   cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(img.src);
+   photoData=cv.toDataURL('image/jpeg',0.82);$('storyPrevImg').src=photoData;$('storyPrev').style.display='block'};
+  img.src=URL.createObjectURL(f)};
+ $('storyPost').onclick=async()=>{const text=$('storyText').value.trim();
+  if(!text&&!photoData){toast('Add text or a photo');return}
+  const j=await api('/api/story-add',{text,photo:photoData,audience});
+  if(j.ok){closeSheet();toast(audience==='close'?'Story shared with close friends':'Story shared')}else toast(j.error||'Failed')}}
+let storyList=[],storyIdx=0,storyTimer=null;
+function openStory(userId){storyList=(S.stories||[]).filter(st=>st.userId===userId);
+ if(!storyList.length){if(userId===S.me.id)addStorySheet();return}
+ const firstUnviewed=storyList.findIndex(st=>!st.viewed);
+ showStory(firstUnviewed>=0?firstUnviewed:0)}
+function showStory(i){if(i<0)i=0;
+ if(i>=storyList.length){closeStory();return}
+ storyIdx=i;const st=storyList[i];const mine=st.userId===S.me.id;
+ $('storyOv').classList.add('on');
+ $('storyBars').innerHTML=storyList.map((x,xi)=>`<i class="${xi<i?'done':xi===i?'now':''}"><b></b></i>`).join('');
+ $('storyAv').innerHTML=avInner(userById(st.userId)||{name:st.name,avatar:st.avatar});
+ $('storyName').textContent=mine?'Your story':st.name;
+ $('storyTime').textContent=fmtTime(st.time);
+ $('storyAud').textContent=st.audience==='close'?'Close friends':'';
+ $('storyViewersBtn').innerHTML=mine?icon('eyeoff'):'';
+ $('storyViewersBtn').style.display=mine?'grid':'none';
+ $('storyClose').innerHTML=icon('x');
+ const grads=['linear-gradient(160deg,#962fbf,#d62976)','linear-gradient(160deg,#0f2027,#2c5364)','linear-gradient(160deg,#fa7e1e,#d62976)','linear-gradient(160deg,#0b2e1f,#1d5c3f)'];
+ $('storyBody').style.background=st.photo?'#000':grads[st.id.charCodeAt(0)%grads.length];
+ $('storyBody').innerHTML=(st.photo?`<img src="${st.photo}" alt="Story photo">`:'')
+  +(st.text?`<div class="story-txt">${esc(st.text)}</div>`:'');
+ $('storyFoot').style.display=mine?'none':'flex';
+ $('storyReply').value='';$('storyReply').placeholder='Reply to '+st.name+'...';
+ if(!mine&&!st.viewed)api('/api/story-view',{storyId:st.id});
+ clearTimeout(storyTimer);storyTimer=setTimeout(()=>showStory(storyIdx+1),5000)}
+function closeStory(){clearTimeout(storyTimer);$('storyOv').classList.remove('on');renderInbox()}
+$('storyClose').onclick=closeStory;
+$('storyBody').onclick=e=>{const r=$('storyBody').getBoundingClientRect();
+ if(e.clientX-r.left<r.width*0.32)showStory(storyIdx-1);else showStory(storyIdx+1)};
+$('storyViewersBtn').onclick=()=>{const st=storyList[storyIdx];if(!st)return;
+ clearTimeout(storyTimer);
+ const viewers=(S.stories.find(x=>x.id===st.id)||{}).viewers||st.viewers||[];
+ openSheet('<h3>Story viewers</h3>'+(viewers.length?viewers.map(v=>`<div class="row" style="padding:8px 2px">
+  <div class="avwrap" style="width:44px;height:44px"><div class="ring noring" style="width:44px;height:44px"><div class="av" style="font-size:16px">${initial(v.name)}</div></div></div>
+  <div class="mid"><div class="nm">${esc(v.name)}</div><div class="pv">${v.username?'@'+esc(v.username):''}</div></div></div>`).join('')
+  :'<div class="empty" style="padding:24px">No one has viewed this story yet.</div>')
+  +'<button class="pbtn" id="addAnotherStory">Add another story</button>');
+ $('addAnotherStory').onclick=()=>{closeStory();addStorySheet()}};
+$('storySend').onclick=async()=>{const st=storyList[storyIdx];const text=$('storyReply').value.trim();
+ if(!st||!text)return;
+ const j=await api('/api/story-reply',{storyId:st.id,text});
+ if(j.ok){closeStory();openConv(j.convId);toast('Reply sent')}else toast(j.error||'Reply failed')};
+$('storyReply').addEventListener('keydown',e=>{if(e.key==='Enter')$('storySend').click()});
+$('storyReply').addEventListener('focus',()=>clearTimeout(storyTimer));
+function closeFriendsSheet(){const others=S.users.filter(u=>u.id!==S.me.id);
+ const draw=()=>{openSheet('<h3>Close friends</h3><p style="color:var(--muted);font-size:13.5px;line-height:1.5">Close friends see your green-ring stories. Only you can see this list.</p>'
+  +(others.length?others.map(u=>{const on=(S.closeFriends||[]).includes(u.id);
+   return `<div class="row" style="padding:8px 2px" data-cf="${u.id}">
+   <div class="avwrap" style="width:46px;height:46px"><div class="ring ${on?'cf':'noring'}" style="width:46px;height:46px"><div class="av" style="font-size:17px">${avInner(u)}</div></div></div>
+   <div class="mid"><div class="nm">${esc(u.name)}</div><div class="pv">${u.username?'@'+esc(u.username):''}</div></div>
+   <div class="check ${on?'on':''}" style="${on?'background:#2ee66b;border-color:#2ee66b':''}">${on?'✓':''}</div></div>`}).join('')
+  :'<div class="empty">No one else is here yet.</div>'));
+  document.querySelectorAll('[data-cf]').forEach(el=>el.onclick=async()=>{
+   const on=(S.closeFriends||[]).includes(el.dataset.cf);
+   const j=await api('/api/close-friends',{userId:el.dataset.cf,on:!on});
+   if(j.ok){toast(on?'Removed from close friends':'Added to close friends');draw()}})};
+ draw()}
+function visitorsSheet(){const list=S.profileVisitors||[];
+ openSheet('<h3>Profile visitors</h3>'+(list.length?list.map(v=>`<div class="row" style="padding:8px 2px" data-visitor="${v.id}">
+  <div class="avwrap" style="width:46px;height:46px"><div class="ring noring" style="width:46px;height:46px"><div class="av" style="font-size:17px">${initial(v.name)}</div></div></div>
+  <div class="mid"><div class="nm">${esc(v.name)}</div><div class="pv">${v.username?'@'+esc(v.username)+' · ':''}${fmtTime(v.time)}</div></div></div>`).join('')
+ :'<div class="empty" style="padding:24px">No profile visitors yet.</div>'));
+ document.querySelectorAll('[data-visitor]').forEach(el=>el.onclick=()=>{const u=userById(el.dataset.visitor);if(u)profilePreview(u)})}
+function reminderSheet(){const saved=S.convs.find(c=>c.type==='saved');if(!saved){toast('Saved messages not ready');return}
+ openSheet(`<h3>Set a reminder</h3>
+ <input type="text" id="remText" placeholder="Remind me to..." maxlength="500">
+ <div style="display:flex;gap:8px;margin-bottom:12px">
+ <button class="pbtn" style="margin:0" data-rem="60">In 1 min</button>
+ <button class="pbtn" style="margin:0" data-rem="3600">In 1 hour</button>
+ <button class="pbtn" style="margin:0" data-rem="86400">Tomorrow</button></div>
+ <button class="primary" style="max-width:none" id="remGo">Set reminder</button>
+ <p style="color:var(--muted2);font-size:12px;text-align:center">It will arrive in Saved messages.</p>`);
+ let sec=3600;
+ document.querySelectorAll('[data-rem]').forEach(b=>b.onclick=()=>{sec=+b.dataset.rem;
+  document.querySelectorAll('[data-rem]').forEach(x=>x.style.background=x===b?'var(--accent)':'var(--surface)')});
+ $('remGo').onclick=async()=>{const text=$('remText').value.trim();if(!text){toast('Write your reminder');return}
+  const j=await api('/api/schedule',{convId:saved.id,text:'Reminder: '+text,at:Date.now()+sec*1000});
+  if(j.ok){closeSheet();toast('Reminder set')}else toast(j.error||'Failed')}};
+function createChannelSheet(){openSheet(`<h3>Create broadcast channel</h3>
+ <p style="color:var(--muted);font-size:13.5px;line-height:1.5">Only you can post. Followers can read and react.</p>
+ <input type="text" id="chName" placeholder="Channel name" maxlength="40">
+ <input type="text" id="chDesc" placeholder="About this channel (optional)" maxlength="120">
+ <button class="primary" style="max-width:none" id="chGo">Create channel</button>`);
+ $('chGo').onclick=async()=>{const name=$('chName').value.trim();if(!name){toast('Enter a channel name');return}
+  const j=await api('/api/channel-create',{name,desc:$('chDesc').value.trim()});
+  if(j.ok){closeSheet();openConv(j.convId);toast('Channel created')}else toast(j.error||'Failed')}};
+
 /* ---------- New message ---------- */
 function newMessage(){const others=S.users.filter(u=>u.id!==S.me.id);const sel=new Set();
- openSheet(`<h3>New message</h3><input type="text" id="nmSearch" placeholder="Search people">
+ openSheet(`<h3>New message</h3>
+ <button class="act" id="nmChannel">${icon('mega')}Create broadcast channel</button>
+ <button class="act" id="nmInvite">${icon('link')}Join with invite link</button>
+ <input type="text" id="nmSearch" placeholder="Search people" style="margin-top:10px">
  <div id="nmList"></div><div id="nmGroup" style="display:none;margin-top:12px">
  <input type="text" id="groupName" placeholder="Group name (optional)"></div>
  <button class="primary" style="max-width:none" id="nmGo">Chat</button>`);
@@ -678,6 +894,12 @@ function newMessage(){const others=S.users.filter(u=>u.id!==S.me.id);const sel=n
   document.querySelectorAll('[data-nm]').forEach(el=>el.onclick=()=>{const id=el.dataset.nm;sel.has(id)?sel.delete(id):sel.add(id);
    $('nmGroup').style.display=sel.size>1?'block':'none';$('nmGo').textContent=sel.size>1?'Create group':'Chat';draw()})};
  draw();$('nmSearch').oninput=draw;
+ $('nmChannel').onclick=createChannelSheet;
+ $('nmInvite').onclick=()=>{openSheet(`<h3>Join with invite link</h3>
+  <input type="text" id="joinCode" placeholder="Paste invite link or code">
+  <button class="primary" style="max-width:none" id="joinGo">Join</button>`);
+  $('joinGo').onclick=async()=>{const j=await api('/api/join-invite',{code:$('joinCode').value});
+   if(j.ok){closeSheet();openConv(j.convId);toast('Joined')}else toast(j.error||'Invalid invite link')}};
  $('nmGo').onclick=async()=>{if(!sel.size){toast('Select at least one person');return}
   if(sel.size===1){closeSheet();openDM([...sel][0])}
   else{const j=await api('/api/group',{name:$('groupName').value,memberIds:[...sel]});
@@ -686,15 +908,25 @@ $('composeBtn').onclick=newMessage;$('composeBtn2').onclick=newMessage;
 async function openDM(userId){const j=await api('/api/dm',{userId});if(j.ok)openConv(j.convId)}
 /* ---------- Thread ---------- */
 function curConvObj(){return S?.convs.find(c=>c.id===curConv)}
-function openConv(id){curConv=id;replyTo=null;vanish=false;lastSeenKey='';updateReplyBar();show('scr-thread');renderThread(true);setTimeout(()=>$('msgInput').focus(),350)}
-$('backBtn').onclick=()=>{curConv=null;show('scr-inbox');renderInbox()};
+function openConv(id){if(isChatLocked(id)&&!unlockedChats.has(id)){pinPrompt(id,()=>{unlockedChats.add(id);openConv(id)});return}
+ curConv=id;replyTo=null;vanish=false;lastSeenKey='';updateReplyBar();show('scr-thread');renderThread(true);setTimeout(()=>$('msgInput').focus(),350)}
+$('backBtn').onclick=()=>{if(curConv)unlockedChats.delete(curConv);curConv=null;show('scr-inbox');renderInbox()};
 function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();if(!c)return;
  const other=c.type==='dm'?userById(c.members.find(id=>id!==S.me.id)):null;
  $('thName').textContent=c.name;
- $('thAv').innerHTML=c.type==='saved'?icon('bookmark'):c.type==='room'?icon('chat'):c.type==='group'?icon('users'):avInner(other||{name:c.name});
+ $('thAv').innerHTML=c.type==='saved'?icon('bookmark'):c.type==='room'?icon('chat'):c.type==='group'?icon('users'):c.type==='channel'?icon('mega'):avInner(other||{name:c.name});
+ const canPost=c.type!=='channel'||c.adminId===S.me.id;
+ document.querySelector('.composer').style.display=canPost?'flex':'none';
+ let foot=document.getElementById('channelFoot');
+ if(!canPost){if(!foot){foot=document.createElement('div');foot.id='channelFoot';
+   foot.style.cssText='padding:14px;text-align:center;color:var(--muted);font-size:13.5px;border-top:1px solid var(--border);flex:none';
+   $('scr-thread').appendChild(foot)}
+  foot.textContent='Broadcast channel · '+(c.followers||c.members.length)+' followers · only the admin can post';foot.style.display='block'}
+ else if(foot)foot.style.display='none';
  $('thRing').className='ring'+((other&&!other.active)?' noring':'');
  $('thDot').style.display=(other&&other.active)?'block':'none';
  $('thStatus').textContent=c.typing.length?c.typing.join(', ')+' is typing...'
+  :c.type==='channel'?(c.followers||c.members.length)+' followers'
   :c.type==='group'?c.members.length+' members'
   :c.type==='room'?S.users.length+' people here'
   :c.type==='saved'?'Only you can see this':other?lastSeenText(other):'';
@@ -933,6 +1165,10 @@ $('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
  <button class="act" id="themeBtn">${icon('palette')}Chat theme (for everyone)</button>
  <button class="act" id="wallBtn">${icon('image')}Wallpaper (only for you)</button>
  <button class="act" id="mediaBtn">${icon('grid')}Media, links and docs</button>
+ <button class="act" id="disappearBtn">${icon('clock')}Disappearing messages: ${c.disappearing?(c.disappearing>=604800?'7 days':'24 hours'):'Off'}</button>
+ <button class="act" id="lockBtn">${icon('lock')}${isChatLocked(c.id)?'Remove chat lock':'Lock chat with PIN'}</button>
+ ${(c.type==='group'||c.type==='channel')?`<button class="act" id="inviteBtn">${icon('link')}Copy invite link</button>`:''}
+ ${c.type==='channel'&&c.adminId!==S.me.id?`<button class="act red" id="unfollowBtn">${icon('logout')}Unfollow channel</button>`:''}
  <div class="sec" style="padding-left:4px">Members</div>
  ${c.type==='group'&&c.adminId===S.me.id?`<button class="act" id="groupAddBtn">${icon('plus')}Add people</button><button class="act red" id="groupLeaveBtn">${icon('logout')}Leave group</button>`:''}
  ${members.map(u=>`<div class="row" style="padding:7px 2px"><div class="avwrap" style="width:42px;height:42px"><div class="ring ${u.active?'':'noring'}" style="width:42px;height:42px"><div class="av" style="font-size:15px">${initial(u.name)}</div></div></div>
@@ -956,6 +1192,24 @@ $('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
   $('leaveCancel').onclick=closeSheet;
   $('leaveGo').onclick=async()=>{const j=await api('/api/group-leave',{convId:curConv});
    closeSheet();if(j.ok){curConv=null;show('scr-inbox');renderInbox();toast('Left the group')}else toast(j.error||'Failed')}};
+ $('disappearBtn').onclick=()=>{openSheet(`<h3>Disappearing messages</h3>
+  <p style="color:var(--muted);font-size:13.5px;line-height:1.5">New messages in this chat will delete themselves after the timer. This applies to everyone in the chat.</p>
+  ${[[0,'Off'],[86400,'24 hours'],[604800,'7 days']].map(([v,l])=>`<button class="act" data-dis="${v}">${icon('clock')}${l}${(c.disappearing||0)===v?' ✓':''}</button>`).join('')}`);
+  document.querySelectorAll('[data-dis]').forEach(b=>b.onclick=async()=>{
+   const j=await api('/api/disappearing',{convId:curConv,timer:+b.dataset.dis});
+   closeSheet();if(j.ok)toast(+b.dataset.dis?'Disappearing messages on':'Disappearing messages off');else toast(j.error||'Failed')})};
+ $('lockBtn').onclick=()=>toggleChatLock(c);
+ const inv=$('inviteBtn');if(inv)inv.onclick=async()=>{const j=await api('/api/invite-create',{convId:curConv});
+  if(!j.ok){toast(j.error||'Invite failed');return}
+  const link=location.origin+'/?invite='+j.inviteCode;
+  openSheet(`<h3>Invite link</h3><p style="color:var(--muted);font-size:13.5px;line-height:1.5">Anyone with this link can join ${esc(c.name)}.</p>
+  <input type="text" id="inviteLink" readonly value="${esc(link)}">
+  <button class="primary" style="max-width:none" id="inviteCopy">Copy link</button>
+  ${c.adminId===S.me.id?'<button class="pbtn red" id="inviteReset">Reset link</button>':''}`);
+  $('inviteCopy').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Invite link copied')}catch(e){toast(link)}};
+  const rs=$('inviteReset');if(rs)rs.onclick=async()=>{await api('/api/invite-create',{convId:curConv,regenerate:true});closeSheet();toast('Invite link reset — old link will not work')}};
+ const uf=$('unfollowBtn');if(uf)uf.onclick=async()=>{await api('/api/channel-follow',{convId:curConv,follow:false});
+  closeSheet();curConv=null;show('scr-people');toast('Unfollowed channel')};
  $('vanishToggle').onclick=()=>{vanish=!vanish;closeSheet();toast(vanish?'Vanish mode ON — messages disappear after seen':'Vanish mode OFF')};
  $('themeBtn').onclick=()=>{const names={default:'Default',sunset:'Sunset',ocean:'Ocean',forest:'Forest',royal:'Royal',rose:'Rose',midnight:'Midnight',peach:'Peach'};
   openSheet('<h3>Chat theme</h3><p style="color:var(--muted);font-size:13px;margin:-6px 0 12px">The theme will show for everyone.</p><div class="theme-grid">'

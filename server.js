@@ -1,5 +1,5 @@
 const http=require('http'),https=require('https'),fs=require('fs'),path=require('path'),crypto=require('crypto');
-const users=new Map(),sessions=new Map(),convs=new Map(),msgs=[],reactions=new Map(),reads=new Map(),typingMap=new Map(),clients=new Set(),scheduled=[];
+const users=new Map(),sessions=new Map(),convs=new Map(),msgs=[],reactions=new Map(),reads=new Map(),typingMap=new Map(),clients=new Set(),scheduled=[],stories=[];
 convs.set('room',{id:'room',type:'room',name:'Nobi Chat Room',members:[],created:Date.now(),theme:'default',pins:[]});
 const uid=()=>crypto.randomUUID();
 const SCHED_FILE=path.join(__dirname,'scheduled.json');
@@ -10,7 +10,7 @@ function saveSessions(){try{fs.writeFileSync(SESSIONS_FILE,JSON.stringify([...se
  .map(([tok,v])=>({tok,userId:typeof v==='string'?v:v.userId,exp:typeof v==='string'?Date.now()+SESSION_TTL:v.exp}))
  .filter(x=>x.exp>Date.now())))}catch{}}
 function newSession(userId){const tok=uid();sessions.set(tok,{userId,exp:Date.now()+SESSION_TTL});saveSessions();return tok}
-function saveUsers(){try{const arr=[...users.values()].map(u=>({id:u.id,name:u.name,username:u.username||'',joinUser:!u.username,salt:u.salt,hash:u.hash,note:u.note||'',noteAt:u.noteAt||0,bio:u.bio||'',link:u.link||'',avatar:u.avatar||'',blocked:u.blocked||[],privacy:u.privacy||{online:true,seen:true,dm:'everyone'},accent:u.accent||'',wallpaper:u.wallpaper||'',starred:u.starred||[]}));fs.writeFileSync(USERS_FILE,JSON.stringify(arr))}catch{}}
+function saveUsers(){try{const arr=[...users.values()].map(u=>({id:u.id,name:u.name,username:u.username||'',joinUser:!u.username,salt:u.salt,hash:u.hash,note:u.note||'',noteAt:u.noteAt||0,bio:u.bio||'',link:u.link||'',avatar:u.avatar||'',blocked:u.blocked||[],privacy:u.privacy||{online:true,seen:true,dm:'everyone'},accent:u.accent||'',wallpaper:u.wallpaper||'',starred:u.starred||[],closeFriends:u.closeFriends||[],profileVisitors:u.profileVisitors||[]}));fs.writeFileSync(USERS_FILE,JSON.stringify(arr))}catch{}}
 try{const savedU=JSON.parse(fs.readFileSync(USERS_FILE,'utf8'));
  if(Array.isArray(savedU))for(const u of savedU)if(u&&u.id&&u.name){users.set(u.id,{...u,lastSeen:0});convs.get('room').members.push(u.id)}}catch{}
 try{const savedS=JSON.parse(fs.readFileSync(SESSIONS_FILE,'utf8'));
@@ -26,7 +26,7 @@ function convView(c,meId){const ms=msgs.filter(m=>m.convId===c.id&&!m.deleted);c
  const typ=Object.entries(typingMap.get(c.id)||{}).filter(([id,t])=>id!==meId&&Date.now()-t<4000).map(([id])=>users.get(id)?.name).filter(Boolean);
  let name=c.name;if(c.type==='dm'){const o=c.members.find(id=>id!==meId);name=users.get(o)?.name||'Chat'}
  const pf=(c.prefs||{})[meId]||{};const mentionUnread=ms.filter(m=>m.senderId!==meId&&m.time>rd&&(m.mentions||[]).includes(meId)).length;
- return{id:c.id,type:c.type,name:c.type==='saved'?'Saved messages':name,members:c.members,unread,mentionUnread,typing:typ,theme:c.theme||'default',wallpaper:pf.wallpaper||'',pins:c.pins||[],adminId:c.adminId||null,pinnedChat:!!pf.pin,muted:!!pf.mute,archived:!!pf.archive,last:last?{text:last.unsent?'Message unsent':last.heart?'Heart':last.poll?'Poll':last.voice?'Voice note':last.photo?'Photo':last.text,time:last.time,senderId:last.senderId}:null,updated:last?last.time:c.created}}
+ return{id:c.id,type:c.type,name:c.type==='saved'?'Saved messages':name,members:c.members,unread,mentionUnread,typing:typ,theme:c.theme||'default',wallpaper:pf.wallpaper||'',pins:c.pins||[],adminId:c.adminId||null,disappearing:c.disappearing||0,inviteCode:(c.type==='group'||c.type==='channel')?(c.inviteCode||null):null,followers:c.type==='channel'?c.members.length:undefined,desc:c.desc||'',pinnedChat:!!pf.pin,muted:!!pf.mute,archived:!!pf.archive,last:last?{text:last.unsent?'Message unsent':last.heart?'Heart':last.poll?'Poll':last.voice?'Voice note':last.photo?'Photo':last.text,time:last.time,senderId:last.senderId}:null,updated:last?last.time:c.created}}
 function msgView(m,meId){const r=reactions.get(m.id)||{};const counts={};let mine=null;for(const[u,e]of Object.entries(r)){counts[e]=(counts[e]||0)+1;if(u===meId)mine=e}
  const rd=reads.get(m.convId)||{};const seenBy=Object.entries(rd).filter(([u,t])=>u!==m.senderId&&t>=m.time&&(users.get(u)?.privacy?.seen!==false)).map(([u])=>u);
  const conv=convs.get(m.convId);const others=conv?conv.members.filter(u=>u!==m.senderId):[];
@@ -45,7 +45,12 @@ function state(meId){ensureSaved(meId);const myConvs=[...convs.values()].filter(
   return [...extra,...base].sort((a,b)=>a.time-b.time).map(m=>msgView(m,meId))})(),
  pinned:msgs.filter(m=>!m.deleted&&myConvs.some(c=>(c.pins||[]).includes(m.id))).map(m=>msgView(m,meId)),
  starred:msgs.filter(m=>!m.deleted&&(meU.starred||[]).includes(m.id)).slice(-100).reverse().map(m=>msgView(m,meId)),
- scheduled:scheduled.filter(x=>x.senderId===meId).map(x=>({id:x.id,convId:x.convId,text:x.text,at:x.at}))}}
+ scheduled:scheduled.filter(x=>x.senderId===meId).map(x=>({id:x.id,convId:x.convId,text:x.text,at:x.at})),
+ stories:stories.filter(st=>Date.now()-st.time<864e5&&(st.userId===meId||st.audience!=='close'||(users.get(st.userId)?.closeFriends||[]).includes(meId)))
+  .map(st=>({id:st.id,userId:st.userId,name:users.get(st.userId)?.name||'?',username:users.get(st.userId)?.username||'',avatar:users.get(st.userId)?.avatar||'',text:st.text,photo:st.photo,audience:st.audience,time:st.time,viewed:(st.viewers||[]).includes(meId),viewers:st.userId===meId?(st.viewers||[]).map(id=>({id,name:users.get(id)?.name||'?',username:users.get(id)?.username||''})):undefined})),
+ closeFriends:meU.closeFriends||[],
+ profileVisitors:(meU.profileVisitors||[]).slice(-50).reverse().map(v=>({id:v.id,name:users.get(v.id)?.name||'?',username:users.get(v.id)?.username||'',time:v.time})),
+ channels:[...convs.values()].filter(c=>c.type==='channel').map(c=>({id:c.id,name:c.name,desc:c.desc||'',adminId:c.adminId,adminName:users.get(c.adminId)?.name||'',followers:c.members.length,following:c.members.includes(meId)}))}}
 function sendSSE(c,obj){try{c.res.write(`data: ${JSON.stringify(obj)}\n\n`)}catch{}}
 function pushToMembers(convId){const c=convs.get(convId);if(!c)return;for(const cl of clients)if(c.members.includes(cl.userId))sendSSE(cl,{type:'state',state:state(cl.userId)})}
 function pushAll(){for(const cl of clients)sendSSE(cl,{type:'state',state:state(cl.userId)})}
@@ -146,6 +151,54 @@ const server=http.createServer((req,res)=>{
    me.blocked=me.blocked||[];const on=d.block!==false;
    me.blocked=on?[...new Set([...me.blocked,target.id])]:me.blocked.filter(id=>id!==target.id);
    saveUsers();pushAll();return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/story-add'){const text=String(d.text||'').trim().slice(0,200);
+   if(d.photo&&!(typeof d.photo==='string'&&d.photo.startsWith('data:image/')&&d.photo.length<2e6))return json(400,{ok:false,error:'Choose a smaller image'});
+   if(!text&&!d.photo)return json(400,{ok:false,error:'Add text or a photo'});
+   const st={id:uid(),userId:me.id,text,photo:d.photo||null,audience:d.audience==='close'?'close':'everyone',time:Date.now(),viewers:[]};
+   stories.push(st);pushAll();return json(200,{ok:true,storyId:st.id,state:state(me.id)})}
+  if(p==='/api/story-view'){const st=stories.find(x=>x.id===d.storyId&&Date.now()-x.time<864e5);
+   if(!st)return json(404,{ok:false,error:'Story expired'});
+   if(st.audience==='close'&&st.userId!==me.id&&!(users.get(st.userId)?.closeFriends||[]).includes(me.id))return json(403,{ok:false});
+   if(st.userId!==me.id&&!st.viewers.includes(me.id))st.viewers.push(me.id);
+   pushAll();return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/story-reply'){const st=stories.find(x=>x.id===d.storyId&&Date.now()-x.time<864e5);
+   const text=String(d.text||'').trim().slice(0,2000);if(!st||!text)return json(400,{ok:false,error:'Story expired or reply empty'});
+   if(st.userId===me.id)return json(400,{ok:false,error:'Cannot reply to your own story'});
+   if(st.audience==='close'&&!(users.get(st.userId)?.closeFriends||[]).includes(me.id))return json(403,{ok:false});
+   const other=users.get(st.userId);if(!other)return json(404,{ok:false});
+   let c=[...convs.values()].find(c=>c.type==='dm'&&c.members.includes(me.id)&&c.members.includes(other.id));
+   if(!c){c={id:uid(),type:'dm',name:'',members:[me.id,other.id],created:Date.now(),theme:'default',pins:[]};convs.set(c.id,c)}
+   const m={id:uid(),convId:c.id,senderId:me.id,text,photo:null,voice:null,heart:false,unsent:false,replyTo:{id:st.id,name:other.name,text:'Story: '+(st.text||'Photo').slice(0,80)},edited:false,vanish:false,poll:null,time:Date.now(),deleted:false,mentions:[],storyReply:true};
+   msgs.push(m);pushAll();return json(200,{ok:true,convId:c.id,state:state(me.id)})}
+  if(p==='/api/close-friends'){const target=users.get(d.userId);if(!target||target.id===me.id)return json(400,{ok:false});
+   me.closeFriends=me.closeFriends||[];const on=d.on!==false&&!me.closeFriends.includes(target.id);
+   me.closeFriends=on?[...me.closeFriends,target.id]:me.closeFriends.filter(id=>id!==target.id);
+   saveUsers();pushAll();return json(200,{ok:true,close:on,state:state(me.id)})}
+  if(p==='/api/profile-view'){const target=users.get(d.userId);if(!target||target.id===me.id)return json(200,{ok:true});
+   target.profileVisitors=target.profileVisitors||[];
+   target.profileVisitors=target.profileVisitors.filter(v=>v.id!==me.id);target.profileVisitors.push({id:me.id,time:Date.now()});
+   target.profileVisitors=target.profileVisitors.slice(-100);saveUsers();pushAll();return json(200,{ok:true})}
+  if(p==='/api/channel-create'){const name=String(d.name||'').trim().slice(0,40);if(!name)return json(400,{ok:false,error:'Channel name required'});
+   const c={id:uid(),type:'channel',name,desc:String(d.desc||'').trim().slice(0,120),members:[me.id],created:Date.now(),theme:'default',pins:[],adminId:me.id,inviteCode:crypto.randomBytes(6).toString('hex')};
+   convs.set(c.id,c);pushAll();return json(200,{ok:true,convId:c.id,state:state(me.id)})}
+  if(p==='/api/channel-follow'){const c=convs.get(d.convId);if(!c||c.type!=='channel')return json(404,{ok:false,error:'Channel not found'});
+   const follow=d.follow!==false;
+   if(follow&&!c.members.includes(me.id))c.members.push(me.id);
+   if(!follow&&c.adminId!==me.id)c.members=c.members.filter(id=>id!==me.id);
+   pushAll();return json(200,{ok:true,following:c.members.includes(me.id),state:state(me.id)})}
+  if(p==='/api/disappearing'){const c=convs.get(d.convId);if(!c||!c.members.includes(me.id))return json(403,{ok:false});
+   const t=+d.timer;if(!(t===0||(t>=1&&t<=7*86400)))return json(400,{ok:false,error:'Choose Off, 24 hours or 7 days'});
+   c.disappearing=t;pushToMembers(c.id);return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/invite-create'){const c=convs.get(d.convId);
+   if(!c||(c.type!=='group'&&c.type!=='channel')||!c.members.includes(me.id))return json(403,{ok:false,error:'Invite links work for groups and channels'});
+   if(!c.inviteCode||d.regenerate){if(d.regenerate&&c.adminId&&c.adminId!==me.id)return json(403,{ok:false,error:'Only admin can reset the link'});
+    c.inviteCode=crypto.randomBytes(6).toString('hex')}
+   pushToMembers(c.id);return json(200,{ok:true,inviteCode:c.inviteCode,state:state(me.id)})}
+  if(p==='/api/join-invite'){const code=String(d.code||'').trim().toLowerCase().replace(/.*invite=/,'').replace(/[^a-f0-9]/g,'');
+   const c=[...convs.values()].find(x=>x.inviteCode&&x.inviteCode===code);
+   if(!c)return json(404,{ok:false,error:'Invite link is invalid or expired'});
+   if(!c.members.includes(me.id))c.members.push(me.id);
+   pushAll();return json(200,{ok:true,convId:c.id,state:state(me.id)})}
   const conv=convs.get(d.convId);
   if(p==='/api/typing'){if(conv&&conv.members.includes(me.id)){const t=typingMap.get(conv.id)||{};if(d.on)t[me.id]=Date.now();else delete t[me.id];typingMap.set(conv.id,t);pushToMembers(conv.id)}return json(200,{ok:true})}
   if(p==='/api/seen'){if(conv&&conv.members.includes(me.id)){if(me.privacy?.seen!==false){const r=reads.get(conv.id)||{};r[me.id]=Date.now();reads.set(conv.id,r)}
@@ -154,6 +207,7 @@ const server=http.createServer((req,res)=>{
     for(const m of msgs)if(m.convId===conv.id&&m.vanish&&!m.deleted&&m.senderId!==me.id&&(!seenIds||seenIds.has(m.id)))m.deleted=true;
     pushToMembers(conv.id)}return json(200,{ok:true})}
   if(p==='/api/send'){if(!conv||!conv.members.includes(me.id))return json(403,{ok:false});
+   if(conv.type==='channel'&&conv.adminId!==me.id)return json(403,{ok:false,error:'Only the channel admin can post'});
    if(conv.type==='dm'){const oid=conv.members.find(id=>id!==me.id);const ou=users.get(oid);
     if((me.blocked||[]).includes(oid))return json(403,{ok:false,error:'You blocked this person — unblock to message'});
     if(ou&&(ou.blocked||[]).includes(me.id))return json(403,{ok:false,error:'You cannot message this person'})}
@@ -167,7 +221,7 @@ const server=http.createServer((req,res)=>{
    let replyTo=null;if(d.replyToId){const rm=msgs.find(m=>m.id===d.replyToId&&m.convId===conv.id&&!m.deleted);
     if(rm)replyTo={id:rm.id,name:users.get(rm.senderId)?.name||'?',text:replyPreview(rm)}}
    const mentions=conv.members.filter(id=>id!==me.id&&users.get(id)?.username&&new RegExp('@'+users.get(id).username.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(text));
-   const m={id:uid(),convId:conv.id,senderId:me.id,text,photo,voice,heart:!!d.heart,unsent:false,replyTo,edited:false,vanish:!!d.vanish,poll,time:Date.now(),deleted:false,mentions,forwarded:!!d.forwarded,forwardedCount:0,linkPreview:null};
+   const m={id:uid(),convId:conv.id,senderId:me.id,text,photo,voice,heart:!!d.heart,unsent:false,replyTo,edited:false,vanish:!!d.vanish,poll,time:Date.now(),deleted:false,mentions,forwarded:!!d.forwarded,forwardedCount:0,linkPreview:null,expiresAt:conv.disappearing?Date.now()+conv.disappearing*1000:null};
    const urlM=text.match(/https?:\/\/[^\s<>"']+/i);
    if(urlM&&!m.vanish){try{const u=new URL(urlM[0]);const host=u.hostname.toLowerCase();
     if(!/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.|::1|.*\.local)$/.test(host)){
@@ -211,7 +265,7 @@ const server=http.createServer((req,res)=>{
    return json(200,{ok:true,starred:on,state:state(me.id)})}
   if(p==='/api/forward'){if(!msg||msg.unsent)return json(404,{ok:false});
    const src=convs.get(msg.convId);if(!src||!src.members.includes(me.id))return json(403,{ok:false});
-   const targets=[...new Set(Array.isArray(d.convIds)?d.convIds:[d.convId])].map(id=>convs.get(id)).filter(c=>c&&c.members.includes(me.id));
+   const targets=[...new Set(Array.isArray(d.convIds)?d.convIds:[d.convId])].map(id=>convs.get(id)).filter(c=>c&&c.members.includes(me.id)&&(c.type!=='channel'||c.adminId===me.id));
    if(!targets.length)return json(400,{ok:false,error:'Select a chat'});
    for(const tc of targets){const nm={id:uid(),convId:tc.id,senderId:me.id,text:msg.text||'',photo:msg.photo||null,voice:msg.voice||null,heart:!!msg.heart,unsent:false,replyTo:null,edited:false,vanish:false,poll:null,time:Date.now(),deleted:false,mentions:[],forwarded:true,forwardedCount:(msg.forwardedCount||0)+1,linkPreview:msg.linkPreview||null};
     msgs.push(nm);msg.forwardedCount=(msg.forwardedCount||0)+1;
@@ -222,6 +276,7 @@ const server=http.createServer((req,res)=>{
    if(!THEMES.includes(d.theme))return json(400,{ok:false,error:'Unknown theme'});
    conv.theme=d.theme;pushToMembers(conv.id);return json(200,{ok:true,state:state(me.id)})}
   if(p==='/api/schedule'){if(!conv||!conv.members.includes(me.id))return json(403,{ok:false});
+   if(conv.type==='channel'&&conv.adminId!==me.id)return json(403,{ok:false,error:'Only the channel admin can post'});
    const text=String(d.text||'').trim().slice(0,2000);const at=+d.at;
    if(!text)return json(400,{ok:false,error:'Message required'});
    if(!at||at<Date.now()+1000||at>Date.now()+7*864e5)return json(400,{ok:false,error:'Pick a time within next 7 days'});
@@ -285,6 +340,9 @@ const server=http.createServer((req,res)=>{
  res.writeHead(200,{'Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':'text/plain','Cache-Control':'no-store, no-cache, must-revalidate'});fs.createReadStream(fp).pipe(res);
 });
 setInterval(()=>{const now=Date.now();let changed=false;
+ for(const m of msgs)if(!m.deleted&&m.expiresAt&&m.expiresAt<=now){m.deleted=true;changed=true;pushToMembers(m.convId)}
+ for(let i=stories.length-1;i>=0;i--)if(now-stories[i].time>=864e5){stories.splice(i,1);changed=true}
+ if(changed)pushAll();
  for(let i=scheduled.length-1;i>=0;i--){const x=scheduled[i];if(x.at>now)continue;
   scheduled.splice(i,1);saveScheduled();const conv=convs.get(x.convId);if(!conv)continue;if(conv.type!=='room'&&!conv.members.includes(x.senderId))continue;
   let replyTo=null;if(x.replyToId){const rm=msgs.find(m=>m.id===x.replyToId&&m.convId===conv.id&&!m.deleted&&!m.unsent);
