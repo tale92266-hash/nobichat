@@ -30,9 +30,9 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 .search input{flex:1;background:none;border:0;color:var(--text);padding:11px 0;font-size:15px;outline:none;min-width:0}
 .scroll{flex:1;overflow-y:auto;min-height:0;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
 /* Notes */
-.notes{display:flex;gap:16px;padding:16px 16px 8px;overflow-x:auto;scrollbar-width:none;flex:none}.notes::-webkit-scrollbar{display:none}
-.note{text-align:center;width:72px;flex:none;cursor:pointer}
-.note .bubble-note{background:var(--surface);border-radius:14px;padding:7px 8px;font-size:11px;line-height:1.25;min-height:30px;display:flex;align-items:center;justify-content:center;word-break:break-word;position:relative;margin-bottom:6px}
+.notes{display:flex;gap:16px;padding:20px 16px 10px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex:none;position:relative;z-index:1}.notes::-webkit-scrollbar{display:none}
+.note{text-align:center;width:72px;flex:none;cursor:pointer;padding-top:2px}
+.note .bubble-note{background:var(--surface);border-radius:14px;padding:8px 8px;font-size:11px;line-height:1.3;min-height:32px;display:flex;align-items:center;justify-content:center;word-break:break-word;position:relative;margin-bottom:8px}
 .note .bubble-note:after{content:'';position:absolute;bottom:-4px;left:16px;width:9px;height:9px;background:var(--surface);border-radius:50%}
 .avwrap{position:relative;width:62px;height:62px;margin:0 auto}
 .ring{width:62px;height:62px;border-radius:50%;padding:2.5px;background:linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf)}
@@ -112,7 +112,9 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 .pbtn{display:block;width:100%;background:var(--surface);color:var(--text);border:0;border-radius:11px;padding:13px;font-size:15px;font-weight:600;margin-top:10px}
 .pbtn.red{color:#ff5c5c}
 #toast{position:fixed;left:50%;bottom:calc(112px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);background:var(--surface);color:var(--text);box-shadow:0 4px 20px rgba(0,0,0,.25);padding:11px 18px;border-radius:99px;font-size:13.5px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:88vw;text-align:center}
-#toast.on{opacity:1;transform:translateX(-50%)}
+#toast.on{opacity:1;transform:translateX(-50%);pointer-events:auto}
+.ep-label{display:block;text-align:left;font-size:12.5px;font-weight:700;color:var(--muted);margin:10px 2px 5px}
+.add-bio{background:none;border:0;padding:2px 0;color:var(--accent);font-size:14px;font-weight:700;cursor:pointer}
 .pinbar{display:none;align-items:center;gap:9px;padding:8px 14px;background:var(--surface3);border-bottom:1px solid var(--border);font-size:13px;flex:none;cursor:pointer}
 .pinbar.on{display:flex}.pinbar div{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
 .schedbar{display:none;flex-wrap:wrap;gap:7px;padding:7px 14px;background:var(--surface3);border-top:1px solid var(--border);flex:none}
@@ -314,13 +316,23 @@ let S=null,sessionId=localStorage.nobiSession||sessionStorage.nobiSession||null,
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const initial=n=>(n||'?').trim()[0]?.toUpperCase()||'?';
 const avInner=u=>u&&u.avatar?`<img src="${u.avatar}" alt="">`:initial(u?u.name:'?');
-function toast(t,undoFn){const el=$('toast');el.innerHTML='';el.append(document.createTextNode(t));
+function toast(t,undoFn){if(window._sessExpAt&&Date.now()-window._sessExpAt<2500&&t!=='Session expired, login again')return;
+ const el=$('toast');el.innerHTML='';el.append(document.createTextNode(t));
  if(undoFn){const b=document.createElement('button');b.textContent='Undo';
   b.style.cssText='margin-left:12px;background:none;border:0;color:var(--accent);font-weight:800;font-size:13.5px';
   b.onclick=()=>{el.classList.remove('on');undoFn()};el.appendChild(b)}
- el.classList.add('on');clearTimeout(window._toastT);window._toastT=setTimeout(()=>el.classList.remove('on'),undoFn?5200:2600)}
+ el.classList.add('on');clearTimeout(window._toastT);window._toastT=setTimeout(()=>el.classList.remove('on'),2500)}
+function sessionExpired(){if(!sessionId&&!S)return;
+ sessionId=null;S=null;curConv=null;replyTo=null;
+ try{localStorage.removeItem('nobiSession');sessionStorage.removeItem('nobiSession')}catch(e){}
+ if(es){es.close();es=null}
+ closeSheet();setAuthMode('login');$('authPass').value='';show('scr-join');
+ $('joinErr').textContent='Session expired, login again';
+ window._sessExpAt=Date.now();toast('Session expired, login again')}
 async function api(p,d={}){const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId,...d})});
- const j=await r.json().catch(()=>({ok:false}));if(j.state)applyState(j.state);return j}
+ const j=await r.json().catch(()=>({ok:false}));
+ if(r.status===401&&p!=='/api/logout'&&(j.error==='invalid session'||sessionId)){sessionExpired();return j}
+ if(j.state)applyState(j.state);return j}
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));$(id).classList.add('on');
  if(id==='scr-profile'){const sc=$(id).querySelector('.scroll');if(sc)sc.scrollTop=0}}
 function fmtTime(t){const d=new Date(t),now=new Date();const same=d.toDateString()===now.toDateString();
@@ -341,12 +353,16 @@ function applyState(st){const prev=S;S=st;
 function connectSSE(){if(es)es.close();es=new EventSource('/events?sessionId='+encodeURIComponent(sessionId));
  es.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==='state')applyState(d.state)};
  es.onopen=()=>{const b=$('offlineBar');if(b)b.classList.remove('on')};
- es.onerror=()=>{const b=$('offlineBar');if(b)b.classList.add('on')}}
+ es.onerror=()=>{const b=$('offlineBar');if(b)b.classList.add('on');
+  /* server restart par session invalid ho to SSE band hota hai — verify karke login screen par bhejo */
+  if(sessionId&&!window._sessCheck){window._sessCheck=true;
+   api('/api/state').then(j=>{if(j.ok&&b)b.classList.remove('on')}).catch(()=>{})
+    .finally(()=>setTimeout(()=>window._sessCheck=false,10000))}}}
 applyThemeMode();
 async function boot(){show('scr-join');if(!sessionId)return;
  for(let attempt=0;attempt<2;attempt++){try{const j=await api('/api/state');
   if(j.ok){show('scr-inbox');connectSSE();return}
-  sessionId=null;localStorage.removeItem('nobiSession');sessionStorage.removeItem('nobiSession');return}
+  return /* api() already handled invalid session: login screen + message */}
  catch(e){if(attempt===0)await new Promise(r=>setTimeout(r,2500))}}
  $('joinErr').textContent='Connection issue — tap Log in to try again'}
 let authMode='login';
@@ -496,17 +512,24 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
  $('profHdr').textContent=S.me.username?'@'+S.me.username:'Profile';
  $('profAv').innerHTML=avInner(S.me);$('profName').textContent=S.me.name;
  $('profUser').textContent=S.me.username?'@'+S.me.username:'';
- $('profBio').textContent=S.me.bio||'';
+ if(S.me.bio)$('profBio').textContent=S.me.bio;
+ else{$('profBio').innerHTML='<button class="add-bio" id="addBioBtn" type="button">Add bio</button>';
+  $('addBioBtn').onclick=editProfile}
  $('profLink').innerHTML=S.me.link?`<a href="${esc(S.me.link)}" target="_blank" rel="noopener">${esc(S.me.link.replace(/^https?:\/\//,''))}</a>`:'';
  $('profNote').textContent=S.me.note?'"'+S.me.note+'"':'';
  $('stChats').textContent=S.convs.length;$('stPeople').textContent=Math.max(0,S.users.length-1);
  $('stGroups').textContent=S.convs.filter(c=>c.type==='group').length;
  const hl=[{label:'Note',note:S.me.note||'Share a note',me:true}]
   .concat(S.users.filter(u=>u.id!==S.me.id&&u.note).map(u=>({label:u.name,note:u.note,user:u})));
- $('highlights').innerHTML=hl.map((h,i)=>`<div class="hl" data-hl="${i}"><div class="ring ${h.me&&!S.me.note?'noring':''}"><div class="av">${h.me?avInner(S.me):avInner(h.user)}</div></div><small>${esc(h.label)}</small></div>`).join('');
+ if((S.myPhotos||[]).length)hl.push({label:'Photos',photos:true});
+ if(hl.length===1)hl.push({label:'New',isNew:true});
+ $('highlights').innerHTML=hl.map((h,i)=>`<div class="hl" data-hl="${i}"><div class="ring ${h.me&&!S.me.note?'noring':''}"><div class="av">${h.isNew?icon('plus'):h.photos?`<img src="${S.myPhotos[0].photo}" alt="">`:h.me?avInner(S.me):avInner(h.user)}</div></div><small>${esc(h.label)}</small></div>`).join('');
  $('highlights').querySelectorAll('[data-hl]').forEach(el=>el.onclick=()=>{const h=hl[+el.dataset.hl];
-  if(h.me)shareNote();else openSheet(`<div style="text-align:center;padding:10px 0"><div class="avwrap" style="width:76px;height:76px"><div class="ring" style="width:76px;height:76px"><div class="av">${avInner(h.user)}</div></div></div><h3 style="margin:12px 0 4px">${esc(h.user.name)}</h3><p style="color:var(--muted)">"${esc(h.note)}"</p><button class="primary" style="max-width:none" id="hlMsg">Message</button></div>`),
-  $('hlMsg').onclick=()=>{closeSheet();openDM(h.user.id)}});
+  if(h.me||h.isNew)shareNote();
+  else if(h.photos)openSheet('<h3>Your photos</h3><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:2px">'
+   +S.myPhotos.map(x=>`<img src="${x.photo}" style="width:100%;aspect-ratio:1;object-fit:cover" alt="Your photo">`).join('')+'</div>');
+  else{openSheet(`<div style="text-align:center;padding:10px 0"><div class="avwrap" style="width:76px;height:76px"><div class="ring" style="width:76px;height:76px"><div class="av">${avInner(h.user)}</div></div></div><h3 style="margin:12px 0 4px">${esc(h.user.name)}</h3><p style="color:var(--muted)">"${esc(h.note)}"</p><button class="primary" style="max-width:none" id="hlMsg">Message</button></div>`);
+  $('hlMsg').onclick=()=>{closeSheet();openDM(h.user.id)}}});
  const priv=S.me.privacy||{online:true,seen:true};
  const notifOn=('Notification'in window)&&Notification.permission==='granted'&&localStorage.nobiNotif==='1';
  const mode=document.documentElement.dataset.theme;
@@ -536,8 +559,11 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
   openSheet('<h3>Accent colour</h3><div style="display:flex;gap:12px;flex-wrap:wrap;padding:6px 0">'
   +colors.map(c=>`<button class="accent-dot ${(S.me.accent||'#0095f6')===c?'on':''}" data-accent="${c}" style="background:${c}" aria-label="Accent ${c}"></button>`).join('')+'</div>');
   document.querySelectorAll('[data-accent]').forEach(b=>b.onclick=async()=>{
+   document.querySelectorAll('[data-accent]').forEach(x=>x.classList.toggle('on',x===b));
    document.documentElement.style.setProperty('--accent',b.dataset.accent);
-   await api('/api/prefs',{accent:b.dataset.accent});toast('Accent updated')})};
+   if(S&&S.me)S.me.accent=b.dataset.accent;
+   const j=await api('/api/prefs',{accent:b.dataset.accent});
+   if(j.ok)toast('Accent updated')})};
  $('wallpaperRow').onclick=()=>{const names={default:'Default',sunset:'Sunset',ocean:'Ocean',forest:'Forest',royal:'Royal',rose:'Rose',midnight:'Midnight',peach:'Peach'};
   openSheet('<h3>Default wallpaper</h3><div class="theme-grid">'
   +Object.keys(THEMES).map(t=>`<div class="theme-opt ${(S.me.wallpaper||'default')===t?'on':''}" data-wall="${t}" style="background:${THEMES[t]||'var(--surface)'}">${names[t]}</div>`).join('')+'</div>');
@@ -694,12 +720,16 @@ function showBlocked(){const list=(S.me.blocked||[]).map(id=>userById(id)).filte
 function editProfile(){let avatarData=null;
  openSheet(`<div style="display:flex;align-items:center;justify-content:space-between"><h3 style="margin:4px 0 14px">Edit profile</h3><button class="iconbtn" id="epClose" aria-label="Close" title="Close">${icon('x')}</button></div>
  <div style="text-align:center;margin-bottom:12px"><div class="avwrap" style="width:84px;height:84px;margin:0 auto"><div class="ring" style="width:84px;height:84px"><div class="av" id="epAv">${avInner(S.me)}</div></div></div>
- <div style="margin-top:8px"><button class="pbtn" style="width:auto;margin:0;padding:8px 16px" id="epPhoto">Change photo</button>
- ${S.me.avatar?'<button class="pbtn red" style="width:auto;margin:0 0 0 8px;padding:8px 16px" id="epRemove">Remove</button>':''}</div></div>
+ <div style="margin-top:10px;display:flex;justify-content:center;gap:8px"><button class="pbtn" style="width:auto;margin:0;padding:8px 16px" id="epPhoto">Change photo</button>
+ ${S.me.avatar?'<button class="pbtn red" style="width:auto;margin:0;padding:8px 16px" id="epRemove">Remove</button>':''}</div></div>
  <input type="file" id="epFile" accept="image/*" hidden>
+ <label class="ep-label" for="epName">Name</label>
  <input type="text" id="epName" maxlength="30" placeholder="Full name" value="${esc(S.me.name)}">
+ <label class="ep-label" for="epUser">Username</label>
  <input type="text" id="epUser" maxlength="20" placeholder="Username" value="${esc(S.me.username||'')}" autocapitalize="none">
+ <label class="ep-label" for="epBio">Bio</label>
  <textarea id="epBio" maxlength="150" rows="2" placeholder="Bio">${esc(S.me.bio||'')}</textarea>
+ <label class="ep-label" for="epLink">Website</label>
  <input type="text" id="epLink" maxlength="120" placeholder="Website link" value="${esc(S.me.link||'')}">
  <div class="err" id="epErr"></div>
  <button class="primary" style="max-width:none" id="epSave">Save</button>`);
@@ -715,7 +745,9 @@ function editProfile(){let avatarData=null;
    bio:$('epBio').value.trim(),link:$('epLink').value.trim()};
   if(avatarData!==null)body.avatar=avatarData;
   const j=await api('/api/profile',body);
-  if(j.ok){closeSheet();toast('Profile updated')}else $('epErr').textContent=j.error||'Failed, try again'}}
+  if(j.ok){closeSheet();toast('Profile updated')}
+  else if(j.error==='invalid session')return; /* api() ne login screen + message dikha diya */
+  else $('epErr').textContent=j.error||'Failed, try again'}}
 function shareProfile(){const link=location.origin+'/@'+(S.me.username||'');
  openSheet(`<div class="qr-card"><div class="avwrap" style="width:76px;height:76px;margin:0 auto"><div class="ring" style="width:76px;height:76px"><div class="av">${avInner(S.me)}</div></div></div>
  <h3 style="margin:10px 0 2px;color:#fff">${esc(S.me.name)}</h3><div style="opacity:.9">@${esc(S.me.username||'')}</div>
