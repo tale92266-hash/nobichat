@@ -4,9 +4,17 @@ convs.set('room',{id:'room',type:'room',name:'Nobi Chat Room',members:[],created
 const uid=()=>crypto.randomUUID();
 const SCHED_FILE=path.join(__dirname,'scheduled.json');
 const USERS_FILE=path.join(__dirname,'users.json');
+const SESSIONS_FILE=path.join(__dirname,'sessions.json');
+const SESSION_TTL=30*864e5;
+function saveSessions(){try{fs.writeFileSync(SESSIONS_FILE,JSON.stringify([...sessions.entries()]
+ .map(([tok,v])=>({tok,userId:typeof v==='string'?v:v.userId,exp:typeof v==='string'?Date.now()+SESSION_TTL:v.exp}))
+ .filter(x=>x.exp>Date.now())))}catch{}}
+function newSession(userId){const tok=uid();sessions.set(tok,{userId,exp:Date.now()+SESSION_TTL});saveSessions();return tok}
 function saveUsers(){try{fs.writeFileSync(USERS_FILE,JSON.stringify([...users.values()].filter(u=>u.username).map(u=>({id:u.id,name:u.name,username:u.username,salt:u.salt,hash:u.hash,note:u.note||'',noteAt:u.noteAt||0,bio:u.bio||'',link:u.link||'',avatar:u.avatar||'',blocked:u.blocked||[],privacy:u.privacy||{online:true,seen:true,dm:'everyone'},accent:u.accent||'',wallpaper:u.wallpaper||''}))))}catch{}}
 try{const savedU=JSON.parse(fs.readFileSync(USERS_FILE,'utf8'));
  if(Array.isArray(savedU))for(const u of savedU)if(u&&u.id&&u.username){users.set(u.id,{...u,lastSeen:0});convs.get('room').members.push(u.id)}}catch{}
+try{const savedS=JSON.parse(fs.readFileSync(SESSIONS_FILE,'utf8'));
+ if(Array.isArray(savedS))for(const x of savedS)if(x&&x.tok&&x.userId&&x.exp>Date.now()&&users.has(x.userId))sessions.set(x.tok,{userId:x.userId,exp:x.exp})}catch{}
 function hashPw(pw,salt){return crypto.scryptSync(pw,salt,64).toString('hex')}
 function saveScheduled(){try{fs.writeFileSync(SCHED_FILE,JSON.stringify(scheduled))}catch{}}
 try{const saved=JSON.parse(fs.readFileSync(SCHED_FILE,'utf8'));
@@ -34,7 +42,10 @@ function sendSSE(c,obj){try{c.res.write(`data: ${JSON.stringify(obj)}\n\n`)}catc
 function pushToMembers(convId){const c=convs.get(convId);if(!c)return;for(const cl of clients)if(c.members.includes(cl.userId))sendSSE(cl,{type:'state',state:state(cl.userId)})}
 function pushAll(){for(const cl of clients)sendSSE(cl,{type:'state',state:state(cl.userId)})}
 function replyPreview(rm){return rm.unsent?'Message unsent':rm.heart?'Heart':rm.poll?'Poll: '+rm.poll.question.slice(0,80):rm.voice?'Voice note':rm.photo?'Photo':rm.text.slice(0,120)}
-function auth(d){const id=sessions.get(d.sessionId);return id?users.get(id):null}
+function auth(d){const v=sessions.get(d.sessionId);if(!v)return null;
+ const userId=typeof v==='string'?v:v.userId;
+ if(typeof v!=='string'&&v.exp<Date.now()){sessions.delete(d.sessionId);saveSessions();return null}
+ return users.get(userId)||null}
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://x');
  if(url.pathname==='/events'){const sid=url.searchParams.get('sessionId');const me=auth({sessionId:sid});
@@ -57,22 +68,20 @@ const server=http.createServer((req,res)=>{
     const salt=crypto.randomBytes(16).toString('hex');
     const user={id:uid(),name,username,salt,hash:hashPw(pw,salt),note:'',noteAt:0,lastSeen:Date.now()};
     users.set(user.id,user);convs.get('room').members.push(user.id);saveUsers();
-    const tok=uid();sessions.set(tok,user.id);pushAll();
-    return json(200,{ok:true,sessionId:tok,state:state(user.id)})}
+    const tok=newSession(user.id);pushAll();return json(200,{ok:true,sessionId:tok,state:state(user.id)})}
    const user=[...users.values()].find(u=>u.username===username);
    if(!user||!user.hash)return json(401,{ok:false,error:'No account with that username'});
    const calc=Buffer.from(hashPw(pw,user.salt),'hex'),real=Buffer.from(user.hash,'hex');
    if(calc.length!==real.length||!crypto.timingSafeEqual(calc,real))return json(401,{ok:false,error:'Wrong password'});
    user.lastSeen=Date.now();if(!convs.get('room').members.includes(user.id))convs.get('room').members.push(user.id);
-   const tok=uid();sessions.set(tok,user.id);pushAll();
-   return json(200,{ok:true,sessionId:tok,state:state(user.id)})}
+   const tok=newSession(user.id);pushAll();return json(200,{ok:true,sessionId:tok,state:state(user.id)})}
   if(p==='/api/join'){const name=String(d.name||'').trim().slice(0,30);if(!name)return json(400,{ok:false,error:'Name required'});
    if([...users.values()].some(u=>u.name.toLowerCase()===name.toLowerCase()))return json(409,{ok:false,error:'Name already taken, choose another'});
-   const user={id:uid(),name,note:'',noteAt:0,lastSeen:Date.now()};users.set(user.id,user);sessions.set(user.id,user.id);
+   const user={id:uid(),name,note:'',noteAt:0,lastSeen:Date.now()};users.set(user.id,user);sessions.set(user.id,{userId:user.id,exp:Date.now()+SESSION_TTL});saveSessions();
    convs.get('room').members.push(user.id);pushAll();return json(200,{ok:true,sessionId:user.id,state:state(user.id)})}
   const me=auth(d);if(!me)return json(401,{ok:false,error:'invalid session'});me.lastSeen=Date.now();
   if(p==='/api/state')return json(200,{ok:true,state:state(me.id)});
-  if(p==='/api/logout'){sessions.delete(d.sessionId);return json(200,{ok:true})}
+  if(p==='/api/logout'){sessions.delete(d.sessionId);saveSessions();return json(200,{ok:true})}
   if(p==='/api/conv-pref'){const c=convs.get(d.convId);if(!c||!c.members.includes(me.id))return json(403,{ok:false});
    c.prefs=c.prefs||{};const pf=c.prefs[me.id]=c.prefs[me.id]||{};
    if('pin'in d)pf.pin=!!d.pin;if('mute'in d)pf.mute=!!d.mute;if('archive'in d)pf.archive=!!d.archive;

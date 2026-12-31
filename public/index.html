@@ -190,6 +190,7 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 <input id="authName" placeholder="Full name" maxlength="30" autocomplete="name" style="display:none">
 <input id="authUser" placeholder="Username" maxlength="20" autocomplete="username" autocapitalize="none">
 <div class="pw-wrap"><input id="authPass" type="password" placeholder="Password" autocomplete="current-password"><button class="pw-eye" id="pwEye" type="button">Show</button></div>
+<label style="display:flex;align-items:center;gap:9px;width:100%;max-width:320px;margin-top:4px;font-size:14px;color:var(--muted);cursor:pointer"><input type="checkbox" id="rememberMe" checked style="width:auto;margin:0;accent-color:var(--accent)"> Remember me for 30 days</label>
 <button class="primary" id="authBtn">Log in</button><div class="err" id="joinErr"></div>
 <p style="margin-top:14px;font-size:12.5px" id="authHint">New here? Tap Sign up to create your account.</p></div></section>
 <!-- INBOX -->
@@ -309,7 +310,7 @@ function applyThemeMode(){const saved=localStorage.nobiThemeMode;
 const THEMES={default:'',sunset:'linear-gradient(180deg,#2b1055,#7597de)',ocean:'linear-gradient(180deg,#0f2027,#2c5364)',forest:'linear-gradient(180deg,#0b2e1f,#1d5c3f)',royal:'linear-gradient(180deg,#1a0533,#4a148c)',rose:'linear-gradient(180deg,#33081f,#7b1e4f)',midnight:'linear-gradient(180deg,#000428,#004e92)',peach:'linear-gradient(180deg,#3a1c12,#8a4b2a)'};
 const translations={};
 let lastSeenKey='';
-let S=null,sessionId=localStorage.nobiSession||null,curConv=null,replyTo=null,vanish=false,es=null,lastMsgCount=0;
+let S=null,sessionId=localStorage.nobiSession||sessionStorage.nobiSession||null,curConv=null,replyTo=null,vanish=false,es=null,lastMsgCount=0;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const initial=n=>(n||'?').trim()[0]?.toUpperCase()||'?';
 const avInner=u=>u&&u.avatar?`<img src="${u.avatar}" alt="">`:initial(u?u.name:'?');
@@ -339,7 +340,7 @@ function connectSSE(){if(es)es.close();es=new EventSource('/events?sessionId='+e
  es.onopen=()=>{const b=$('offlineBar');if(b)b.classList.remove('on')};
  es.onerror=()=>{const b=$('offlineBar');if(b)b.classList.add('on')}}
 applyThemeMode();
-async function boot(){if(sessionId){const j=await api('/api/state');if(j.ok){show('scr-inbox');connectSSE();return}sessionId=null;localStorage.removeItem('nobiSession')}show('scr-join')}
+async function boot(){if(sessionId){const j=await api('/api/state');if(j.ok){show('scr-inbox');connectSSE();return}sessionId=null;localStorage.removeItem('nobiSession');sessionStorage.removeItem('nobiSession')}show('scr-join')}
 let authMode='login';
 function setAuthMode(m){authMode=m;$('tabLogin').classList.toggle('on',m==='login');$('tabSignup').classList.toggle('on',m==='signup');
  $('authName').style.display=m==='signup'?'block':'none';
@@ -358,7 +359,9 @@ $('authBtn').onclick=async()=>{const username=$('authUser').value.trim(),passwor
  const j=await r.json().catch(()=>({ok:false}));
  $('authBtn').textContent=authMode==='signup'?'Sign up':'Log in';
  if(!j.ok){$('joinErr').textContent=j.error||'Failed, try again';return}
- sessionId=j.sessionId;localStorage.nobiSession=sessionId;applyState(j.state);show('scr-inbox');connectSSE();
+ sessionId=j.sessionId;
+ if($('rememberMe').checked){localStorage.nobiSession=sessionId;sessionStorage.removeItem('nobiSession')}
+ else{sessionStorage.nobiSession=sessionId;localStorage.removeItem('nobiSession')}applyState(j.state);show('scr-inbox');connectSSE();
  toast(authMode==='signup'?'Welcome to Nobi Chat':'Welcome back')};
 ['authName','authUser','authPass'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')$('authBtn').click()}));
 document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{curConv=null;show('scr-'+b.dataset.nav)});
