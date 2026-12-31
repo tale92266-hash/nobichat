@@ -208,6 +208,14 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 .qr-card{background:linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5);border-radius:20px;padding:22px;text-align:center;color:#fff}
 .qr-box{background:#fff;border-radius:14px;padding:14px;display:inline-block}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.call-ov{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.82);backdrop-filter:blur(8px)}
+.call-ov.on{display:flex}.call-card{width:min(92vw,380px);text-align:center;color:#fff;padding:28px 20px;border-radius:26px;background:var(--surface);color:var(--text);box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.call-card .avwrap{width:104px;height:104px;margin:0 auto 14px}.call-card .ring{width:104px;height:104px}.call-card .av{font-size:40px}
+.call-btns{display:flex;gap:16px;justify-content:center;margin-top:24px;flex-wrap:wrap}
+.call-btn{width:60px;height:60px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;color:#fff;background:#3a3a3c}
+.call-btn svg{width:26px;height:26px}.call-btn.green{background:#25d366}.call-btn.red{background:#ff3b30;transform:rotate(135deg)}
+.call-btn.off{background:var(--accent)}#callRemoteVideo{width:100%;max-height:300px;border-radius:16px;background:#000;display:none;margin-bottom:12px}
+#callLocalVideo{width:96px;height:128px;object-fit:cover;border-radius:12px;display:none;margin:0 auto 10px;background:#000}
 </style></head><body><div id="app">
 <!-- AUTH -->
 <section class="screen on" id="scr-join"><div id="join" style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;width:100%">
@@ -232,7 +240,7 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 <!-- PEOPLE -->
 <section class="screen" id="scr-people">
 <div class="hdr"><h2>People</h2><button class="iconbtn" id="composeBtn2" aria-label="New message" data-icon="edit"></button></div>
-<div class="search"><span data-icon="search"></span><input id="peopleSearch" placeholder="Search people"></div>
+<div class="search"><span data-icon="search"></span><input id="peopleSearch" placeholder="Search name or @username"></div>
 <div class="scroll" id="peopleList"></div>
 <nav class="nav"><button data-nav="inbox"><span data-icon="chat"></span>Chats</button><button class="on" data-nav="people"><span data-icon="users"></span>People</button><button data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
 </section>
@@ -259,6 +267,7 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 <div class="thdr"><button class="iconbtn" id="backBtn" title="Back" aria-label="Back" data-icon="back"></button>
 <div class="avwrap"><div class="ring" id="thRing"><div class="av" id="thAv">N</div></div><div class="dot" id="thDot" style="display:none"></div></div>
 <div class="who" id="thWho"><b id="thName">Chat</b><small id="thStatus"></small></div>
+<button class="iconbtn" id="threadExportBtn" title="Export chat" aria-label="Export chat" data-icon="share"></button>
 <button class="iconbtn" id="threadSearchBtn" title="Search in chat" aria-label="Search in chat" data-icon="search"></button>
 <button class="iconbtn" id="callBtn" title="Voice call" aria-label="Voice call" data-icon="phone"></button>
 <button class="iconbtn" id="videoBtn" title="Video call" aria-label="Video call" data-icon="video"></button></div>
@@ -284,6 +293,17 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 <input type="file" id="fileInput" accept="image/*" hidden>
 </section>
 </div>
+<div class="call-ov" id="callOv"><div class="call-card">
+<video id="callRemoteVideo" autoplay playsinline></video><video id="callLocalVideo" autoplay playsinline muted></video>
+<div class="avwrap" id="callAvWrap"><div class="ring"><div class="av" id="callAv">?</div></div></div>
+<h3 id="callName" style="margin:4px 0">Call</h3><div id="callStatus" style="color:var(--muted)">Calling...</div>
+<div class="call-btns">
+<button class="call-btn" id="callMuteBtn" title="Mute" aria-label="Mute"></button>
+<button class="call-btn" id="callCamBtn" title="Camera" aria-label="Camera"></button>
+<button class="call-btn green" id="callAcceptBtn" title="Accept" aria-label="Accept call" style="display:none"></button>
+<button class="call-btn red" id="callEndBtn" title="End call" aria-label="End call"></button>
+</div></div></div>
+<audio id="callRemoteAudio" autoplay></audio>
 <div class="sheet-bg" id="sheetBg"><div class="sheet" id="sheetBox"></div></div>
 <div id="toast"></div>
 <script>
@@ -393,7 +413,7 @@ function applyState(st){const prev=S;S=st;
  [renderInbox,renderPeople,renderProfile].forEach(fn=>{try{fn()}catch(e){console.error(e)}});
  if(curConv)try{renderThread(false)}catch(e){console.error(e)}}
 function connectSSE(){if(es)es.close();es=new EventSource('/events?sessionId='+encodeURIComponent(sessionId));
- es.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==='state')applyState(d.state)};
+ es.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==='state')applyState(d.state);else if(d.type==='call')handleCallSignal(d)};
  es.onopen=()=>{const b=$('offlineBar');if(b)b.classList.remove('on')};
  es.onerror=()=>{const b=$('offlineBar');if(b)b.classList.add('on');
   /* server restart par session invalid ho to SSE band hota hai — verify karke login screen par bhejo */
@@ -587,6 +607,7 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
  <div class="set-row" id="blockedRow" style="cursor:pointer"><span>${icon('ban')}</span><div class="mid">Blocked<small>${(S.me.blocked||[]).length} blocked</small></div><span style="color:var(--muted2)">${icon('back')}</span></div>
  <div class="set-row" id="starredRow" style="cursor:pointer"><span>${icon('star')}</span><div class="mid">Starred messages<small>${(S.starred||[]).length} starred</small></div></div>
  <div class="set-row" id="savedRow" style="cursor:pointer"><span>${icon('bookmark')}</span><div class="mid">Saved messages<small>Message yourself</small></div></div>
+ <div class="set-row" id="exportRow" style="cursor:pointer"><span>${icon('share')}</span><div class="mid">Export chats<small>Download TXT or JSON</small></div></div>
  <div class="set-row" id="logoutRow" style="cursor:pointer;color:#ff5c5c"><span>${icon('logout')}</span><div class="mid">Log out</div></div>`;
  $('setTheme').onclick=()=>{localStorage.nobiThemeMode=mode==='light'?'dark':'light';applyThemeMode();renderProfile()};
  $('setNotif').onclick=async()=>{if(!('Notification'in window)){toast('Notifications not supported in this browser');return}
@@ -620,6 +641,7 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
   document.querySelectorAll('[data-gconv]').forEach(el=>el.onclick=()=>{closeSheet();openConv(el.dataset.gconv)})};
  $('logoutRow').onclick=doLogout;
  $('savedRow').onclick=()=>{const c=S.convs.find(x=>x.type==='saved');if(c)openConv(c.id)};
+ $('exportRow').onclick=()=>exportChats(null);
  $('starredRow').onclick=()=>{const list=S.starred||[];
   openSheet('<h3>Starred messages</h3>'+(list.length?list.map(m=>{const c=S.convs.find(x=>x.id===m.convId);
    return `<div class="row" style="padding:9px 2px" data-star-jump="${m.id}" data-star-conv="${m.convId}"><div class="mid"><div class="nm">${esc(m.senderName)} <span class="star-ic">★</span></div><div class="pv">${esc(m.heart?'Heart':m.photo?'Photo':m.voice?'Voice note':(m.text||'').slice(0,90))} · ${esc(c?c.name:'')}</div></div><span style="color:var(--muted2);font-size:11px">${fmtTime(m.time)}</span></div>`}).join('')
@@ -648,9 +670,9 @@ function newMessage(){const others=S.users.filter(u=>u.id!==S.me.id);const sel=n
  <input type="text" id="groupName" placeholder="Group name (optional)"></div>
  <button class="primary" style="max-width:none" id="nmGo">Chat</button>`);
  const draw=()=>{const q=($('nmSearch').value||'').toLowerCase();
-  $('nmList').innerHTML=others.filter(u=>!q||u.name.toLowerCase().includes(q)).map(u=>`
+  $('nmList').innerHTML=others.filter(u=>!q||u.name.toLowerCase().includes(q)||(u.username||'').toLowerCase().includes(q.replace(/^@/,''))).map(u=>`
    <div class="row" style="padding:8px 2px" data-nm="${u.id}"><div class="avwrap" style="width:46px;height:46px"><div class="ring ${u.active?'':'noring'}" style="width:46px;height:46px"><div class="av" style="font-size:17px">${avInner(u)}</div></div></div>
-   <div class="mid"><div class="nm">${esc(u.name)}</div><div class="pv">${u.active?'Active now':'Offline'}</div></div>
+   <div class="mid"><div class="nm">${esc(u.name)}</div><div class="pv">${u.username?'@'+esc(u.username)+' · ':''}${u.active?'Active now':'Offline'}</div></div>
    <div class="check ${sel.has(u.id)?'on':''}">${sel.has(u.id)?'✓':''}</div></div>`).join('')
    ||'<div class="empty">No one else is here yet.</div>';
   document.querySelectorAll('[data-nm]').forEach(el=>el.onclick=()=>{const id=el.dataset.nm;sel.has(id)?sel.delete(id):sel.add(id);
@@ -834,13 +856,17 @@ function msgActions(m){const me=m.senderId===S.me.id;
   document.querySelectorAll('[data-react2]').forEach(b=>b.onclick=async()=>{closeSheet();await api('/api/react',{msgId:m.id,emoji:b.dataset.react2})})};
  $('actStar').onclick=async()=>{closeSheet();const j=await api('/api/star',{msgId:m.id,star:!m.starred});
   if(j.ok)toast(j.starred?'Message starred':'Star removed')};
- $('actForward').onclick=()=>{const list=S.convs.filter(c=>!c.archived);
-  openSheet('<h3>Forward to</h3>'+list.map(c=>`<div class="row" style="padding:9px 2px" data-fwd="${c.id}">
+ $('actForward').onclick=()=>{const list=S.convs.filter(c=>!c.archived);const sel=new Set();
+  const drawF=()=>{openSheet('<h3>Forward to</h3><p style="color:var(--muted);font-size:13px;margin:0 0 8px">Select one or more chats</p>'
+   +list.map(c=>`<div class="row" style="padding:9px 2px" data-fwd="${c.id}">
    <div class="avwrap" style="width:46px;height:46px"><div class="ring noring" style="width:46px;height:46px"><div class="av">${c.type==='saved'?icon('bookmark'):c.type==='room'?icon('chat'):c.type==='group'?icon('users'):initial(c.name)}</div></div></div>
-   <div class="mid"><div class="nm">${esc(c.name)}</div></div><span style="color:var(--accent);font-weight:700">Send</span></div>`).join(''));
-  document.querySelectorAll('[data-fwd]').forEach(el=>el.onclick=async()=>{
-   const j=await api('/api/forward',{msgId:m.id,convIds:[el.dataset.fwd]});
-   closeSheet();if(j.ok)toast('Message forwarded');else toast(j.error||'Forward failed')})};
+   <div class="mid"><div class="nm">${esc(c.name)}</div></div><div class="check ${sel.has(c.id)?'on':''}">${sel.has(c.id)?'✓':''}</div></div>`).join('')
+   +`<button class="primary" style="max-width:none;margin-top:12px" id="fwdGo" ${sel.size?'':'disabled'}>Forward${sel.size?' to '+sel.size+' chat'+(sel.size>1?'s':''):''}</button>`);
+   document.querySelectorAll('[data-fwd]').forEach(el=>el.onclick=()=>{const id=el.dataset.fwd;sel.has(id)?sel.delete(id):sel.add(id);drawF()});
+   const go=$('fwdGo');if(go)go.onclick=async()=>{if(!sel.size)return;go.disabled=true;
+    const j=await api('/api/forward',{msgId:m.id,convIds:[...sel]});
+    closeSheet();if(j.ok)toast('Forwarded to '+sel.size+' chat'+(sel.size>1?'s':''));else toast(j.error||'Forward failed')}};
+  drawF()};
  $('actPin').onclick=async()=>{closeSheet();const j=await api('/api/pin',{msgId:m.id});if(!j.ok)toast(j.error||'Pin failed')};
  $('actReply').onclick=()=>{replyTo=m;closeSheet();updateReplyBar();$('msgInput').focus()};
  const cp=$('actCopy');if(cp)cp.onclick=()=>{navigator.clipboard?.writeText(m.text);closeSheet();toast('Copied')};
@@ -878,8 +904,6 @@ async function sendText(){const text=msgInput.value.trim();if(!text||!curConv)re
  api('/api/typing',{convId:curConv,on:false});renderThread(true)}
 $('sendBtn').onclick=sendText;
 $('heartBtn').onclick=async()=>{$('emojiPanel').classList.remove('on');if(curConv){await api('/api/send',{convId:curConv,heart:true,vanish});renderThread(true)}};
-$('callBtn').onclick=()=>toast('Voice calls are not available in Nobi Chat yet');
-$('videoBtn').onclick=()=>toast('Video calls are not available in Nobi Chat yet');
 let mediaRec=null,recChunks=[],recStart=0,recTimerInt=null,recStream=null;
 $('micBtn').onclick=async()=>{if(!curConv)return;
  if(!navigator.mediaDevices||!window.MediaRecorder){toast('Voice recording is not supported in this browser');return}
@@ -1098,6 +1122,119 @@ $('doodleBtn').onclick=()=>{if(!curConv)return;
   if(dx>80&&dy<70){curConv=null;show('scr-inbox');renderInbox()}edge=false},{passive:true})})();
 addEventListener('offline',()=>{const b=$('offlineBar');if(b)b.classList.add('on')});
 addEventListener('online',()=>{const b=$('offlineBar');if(b)b.classList.remove('on');if(sessionId)connectSSE()});
+
+/* ---------- Export ---------- */
+function exportChats(convId){const title=convId?'Export this chat':'Export all chats';
+ openSheet('<h3>'+title+'</h3><p style="color:var(--muted);font-size:14px">Download your messages as a file.</p>'
+ +'<button class="primary" style="max-width:none" id="expTxt">Download TXT</button>'
+ +'<button class="pbtn" id="expJson">Download JSON</button>');
+ const dl=async fmt=>{const j=await api('/api/export',{convId,format:fmt});
+  if(!j.ok){toast(j.error||'Export failed');return}
+  const blob=new Blob([j.content],{type:fmt==='json'?'application/json':'text/plain'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=j.filename;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);closeSheet();toast('Exported '+j.count+' messages')};
+ $('expTxt').onclick=()=>dl('txt');$('expJson').onclick=()=>dl('json')}
+/* ---------- Voice / video call (WebRTC, SSE signaling) ---------- */
+let call=null;
+function callUI(){const ov=$('callOv');if(!call){ov.classList.remove('on');return}
+ ov.classList.add('on');
+ $('callAv').innerHTML=call.peer&&call.peer.avatar?`<img src="${call.peer.avatar}" alt="">`:initial(call.peer?call.peer.name:'?');
+ $('callName').textContent=call.peer?call.peer.name:'Call';
+ $('callMuteBtn').innerHTML=icon(call.muted?'eyeoff':'mic');$('callMuteBtn').classList.toggle('off',!!call.muted);
+ $('callCamBtn').innerHTML=icon('video');$('callCamBtn').classList.toggle('off',!!call.video);
+ $('callAcceptBtn').innerHTML=icon('phone');$('callEndBtn').innerHTML=icon('phone');
+ $('callAcceptBtn').style.display=call.state==='incoming'?'grid':'none';
+ $('callMuteBtn').style.display=call.state==='incoming'?'none':'grid';
+ $('callCamBtn').style.display=call.state==='incoming'?'none':'grid';
+ $('callRemoteVideo').style.display=call.video&&call.state==='active'?'block':'none';
+ $('callLocalVideo').style.display=call.video&&call.localStream?'block':'none';
+ $('callAvWrap').style.display=call.video&&call.state==='active'?'none':'block';
+ $('callStatus').textContent=call.state==='incoming'?(call.video?'Incoming video call':'Incoming voice call')
+  :call.state==='calling'?'Calling...'
+  :call.state==='connecting'?'Connecting...'
+  :call.startedAt?fmtCallTime(Date.now()-call.startedAt):'Connected'}
+function fmtCallTime(ms){const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function callSignal(kind,extra={}){if(!call)return Promise.resolve({ok:false});
+ return api('/api/call-signal',{convId:call.convId,toUserId:call.peer&&call.peer.id,callId:call.id,kind,video:!!call.video,...extra})}
+async function makePeer(){const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
+ call.pc=pc;
+ pc.onicecandidate=e=>{if(e.candidate)callSignal('ice',{candidate:e.candidate.toJSON()})};
+ pc.ontrack=e=>{const stream=e.streams[0];
+  if(e.track.kind==='video'){$('callRemoteVideo').srcObject=stream}
+  else{$('callRemoteAudio').srcObject=stream;$('callRemoteAudio').play().catch(()=>{})}
+  if(call&&call.state!=='active'){call.state='active';call.startedAt=Date.now();callUI()}};
+ pc.onconnectionstatechange=()=>{if(!call||call.pc!==pc)return;
+  if(pc.connectionState==='connected'&&call.state!=='active'){call.state='active';call.startedAt=Date.now();callUI()}
+  if(['failed','disconnected','closed'].includes(pc.connectionState)&&call.state==='active')endCall(false,'Call ended')};
+ return pc}
+async function getCallMedia(video){try{return await navigator.mediaDevices.getUserMedia({audio:true,video:video?{facingMode:'user'}:false})}
+ catch(e){if(video){toast('Camera not available — voice only');
+   try{return await navigator.mediaDevices.getUserMedia({audio:true})}catch(_){}}
+  toast('Microphone permission denied — allow mic for calls');return null}}
+async function startCall(video){const c=curConvObj();if(!c)return;
+ if(c.type!=='dm'){toast('Calls work in direct chats — open a person chat first');return}
+ if(call){toast('Already in a call');return}
+ const other=userById(c.members.find(id=>id!==S.me.id));if(!other)return;
+ const stream=await getCallMedia(video);if(!stream)return;
+ call={id:Date.now()+'-'+Math.random().toString(36).slice(2),convId:c.id,peer:other,video:!!video&&stream.getVideoTracks().length>0,
+  state:'calling',muted:false,localStream:stream,pendingIce:[]};
+ $('callLocalVideo').srcObject=stream;callUI();
+ const pc=await makePeer();stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+ const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+ const j=await callSignal('offer',{sdp:pc.localDescription});
+ if(!j.ok){endCall(false,j.error||'Call failed');return}
+ if(!j.delivered)toast(other.name+' may be offline — ringing anyway');
+ call.ringTimer=setTimeout(()=>{if(call&&call.state==='calling')endCall(true,'No answer')},45000)}
+async function acceptCall(){if(!call||call.state!=='incoming')return;
+ const stream=await getCallMedia(call.video);if(!stream){callSignal('reject');cleanupCall();return}
+ call.localStream=stream;call.video=!!call.video&&stream.getVideoTracks().length>0;call.state='connecting';
+ $('callLocalVideo').srcObject=stream;callUI();
+ const pc=await makePeer();stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+ await pc.setRemoteDescription(call.remoteSdp);
+ for(const cand of call.pendingIce||[])try{await pc.addIceCandidate(cand)}catch(e){}
+ call.pendingIce=[];
+ const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
+ await callSignal('answer',{sdp:pc.localDescription})}
+function cleanupCall(){if(!call)return;clearTimeout(call.ringTimer);clearInterval(call.timer);
+ if(call.pc)try{call.pc.close()}catch(e){}
+ if(call.localStream)call.localStream.getTracks().forEach(t=>t.stop());
+ $('callRemoteAudio').srcObject=null;$('callRemoteVideo').srcObject=null;$('callLocalVideo').srcObject=null;
+ call=null;callUI()}
+function endCall(notify,msg){if(!call)return;const wasIncoming=call.state==='incoming';
+ if(notify)callSignal(wasIncoming?'reject':'end');
+ cleanupCall();if(msg)toast(msg)}
+async function handleCallSignal(d){if(!S)return;
+ if(d.kind==='offer'){
+  if(call){api('/api/call-signal',{convId:d.convId,toUserId:d.from.id,callId:d.callId,kind:'busy'});return}
+  call={id:d.callId,convId:d.convId,peer:d.from,video:!!d.video,state:'incoming',remoteSdp:d.sdp,pendingIce:[],muted:false};
+  callUI();try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}
+  if(localStorage.nobiNotif==='1'&&'Notification'in window&&Notification.permission==='granted'&&document.hidden)
+   new Notification(d.from.name+' is calling',{body:d.video?'Incoming video call':'Incoming voice call'});
+  call.ringTimer=setTimeout(()=>{if(call&&call.state==='incoming')endCall(true,'Missed call')},45000);
+  return}
+ if(!call||d.callId!==call.id)return;
+ if(d.kind==='answer'&&call.pc){call.state='connecting';callUI();
+  await call.pc.setRemoteDescription(d.sdp);
+  for(const cand of call.pendingIce||[])try{await call.pc.addIceCandidate(cand)}catch(e){}
+  call.pendingIce=[]}
+ else if(d.kind==='ice'){if(call.pc&&call.pc.remoteDescription){try{await call.pc.addIceCandidate(d.candidate)}catch(e){}}
+  else{(call.pendingIce=call.pendingIce||[]).push(d.candidate)}}
+ else if(d.kind==='end')endCall(false,'Call ended');
+ else if(d.kind==='reject')endCall(false,'Call declined');
+ else if(d.kind==='busy')endCall(false,'Busy on another call')}
+setInterval(()=>{if(call&&call.state==='active')callUI()},1000);
+$('callBtn').onclick=()=>startCall(false);
+$('videoBtn').onclick=()=>startCall(true);
+$('callAcceptBtn').onclick=acceptCall;
+$('callEndBtn').onclick=()=>endCall(true,call&&call.state==='incoming'?'Call declined':'Call ended');
+$('callMuteBtn').onclick=()=>{if(!call||!call.localStream)return;call.muted=!call.muted;
+ call.localStream.getAudioTracks().forEach(t=>t.enabled=!call.muted);callUI();toast(call.muted?'Muted':'Unmuted')};
+$('callCamBtn').onclick=async()=>{if(!call)return;
+ if(call.video&&call.localStream){const vt=call.localStream.getVideoTracks()[0];
+  if(vt){vt.enabled=!vt.enabled;toast(vt.enabled?'Camera on':'Camera off');return}}
+ toast('Camera can be turned on by starting a video call')};
+
+$('threadExportBtn').onclick=()=>{if(curConv)exportChats(curConv)};
 boot();
 </script>
 </body></html>
