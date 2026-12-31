@@ -79,6 +79,13 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 .seen{align-self:flex-end;color:var(--muted2);font-size:11.5px;margin:4px 4px 2px}
 .edited{font-size:10.5px;opacity:.65}
 .poll-q{font-weight:700;margin-bottom:8px}
+.spoiler-wrap{position:relative;display:block;cursor:pointer}.spoiler-wrap img{filter:blur(22px) saturate(.7);transform:scale(1.04)}
+.spoiler-wrap.revealed img{filter:none;transform:none}.spoiler-tag{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:800;text-shadow:0 1px 8px #000;z-index:2}
+.spoiler-wrap.revealed .spoiler-tag{display:none}
+.bub code{background:rgba(127,127,127,.28);padding:1px 5px;border-radius:5px;font-family:ui-monospace,monospace;font-size:.92em}
+.bub pre{background:rgba(0,0,0,.28);padding:9px 11px;border-radius:10px;overflow-x:auto;white-space:pre-wrap;margin:5px 0}
+.bub pre code{background:none;padding:0}.drag-handle{cursor:grab;color:var(--muted2);padding:6px 2px;touch-action:none}
+.voice-tr{margin-top:6px;padding-top:6px;border-top:1px solid rgba(127,127,127,.35);font-size:13px;opacity:.92}
 .poll-opt{display:block;width:100%;text-align:left;background:rgba(127,127,127,.16);color:inherit;border:1px solid rgba(127,127,127,.35);border-radius:11px;padding:9px 11px;margin-top:6px;font-size:14px;position:relative;overflow:hidden}
 .poll-opt .fill{position:absolute;inset:0;background:#ffffff2b;width:0}
 .poll-opt span{position:relative;display:flex;justify-content:space-between;gap:10px}
@@ -148,9 +155,6 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 .schedchip button{background:var(--border2);border:0;color:var(--text);border-radius:50%;width:20px;height:20px;font-size:11px;flex:none}
 .bub.unsent{background:var(--surface3)!important;color:var(--muted2);font-style:italic;border:1px solid var(--border)}
 .bub.flash{outline:2px solid var(--accent);outline-offset:2px}
-.translate-link{display:block;margin-top:5px;font-size:11.5px;color:var(--accent);cursor:pointer;font-style:normal}
-.me .translate-link{color:#ffd7ec}
-.translated{margin-top:5px;padding-top:5px;border-top:1px solid #ffffff2b;font-size:13.5px;opacity:.92}
 .bub audio{width:210px;max-width:62vw;height:36px;display:block}
 .speedrow{display:flex;gap:6px;margin-top:6px}
 .speedrow button{background:rgba(127,127,127,.25);color:inherit;border:0;border-radius:99px;padding:4px 11px;font-size:11.5px}
@@ -465,7 +469,6 @@ function applyThemeMode(){const saved=localStorage.nobiThemeMode;
  if(btn)btn.innerHTML=icon(mode==='light'?'moon':'sun')+(mode==='light'?' Dark mode':' Light mode')}
 
 const THEMES={default:'',sunset:'linear-gradient(180deg,#2b1055,#7597de)',ocean:'linear-gradient(180deg,#0f2027,#2c5364)',forest:'linear-gradient(180deg,#0b2e1f,#1d5c3f)',royal:'linear-gradient(180deg,#1a0533,#4a148c)',rose:'linear-gradient(180deg,#33081f,#7b1e4f)',midnight:'linear-gradient(180deg,#000428,#004e92)',peach:'linear-gradient(180deg,#3a1c12,#8a4b2a)'};
-const translations={};
 let lastSeenKey='';
 let chatFolder='all';
 let S=null,sessionId=localStorage.nobiSession||sessionStorage.nobiSession||null,curConv=null,replyTo=null,vanish=false,es=null,lastMsgCount=0;
@@ -515,7 +518,7 @@ async function tryAutoRestore(){if(_restoring)return false;let cred=null;
    show('scr-inbox');applyState(j.state);connectSSE();
    if(recreated){let snap=null;try{snap=JSON.parse(localStorage.nobiProfileSnap||'null')}catch(e){}
     if(snap){await api('/api/profile',{name:snap.name,bio:snap.bio||'',link:snap.link||'',avatar:snap.avatar||''});
-     await api('/api/prefs',{accent:snap.accent||'',wallpaper:snap.wallpaper||'',fontSize:snap.fontSize||'default',bubbleStyle:snap.bubbleStyle||'rounded',autoTranslate:!!snap.autoTranslate});
+     await api('/api/prefs',{accent:snap.accent||'',wallpaper:snap.wallpaper||'',fontSize:snap.fontSize||'default',bubbleStyle:snap.bubbleStyle||'rounded'});
      if(snap.privacy)await api('/api/privacy',snap.privacy);
      if(snap.note)await api('/api/note',{text:snap.note})}
     toast('Account restored on this device — chats from before the server reset cannot come back')}
@@ -670,14 +673,42 @@ const EMOJI_RE=/\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D
 function emojiOnly(text){const t=(text||'').trim();if(!t)return 0;
  const rest=t.replace(EMOJI_RE,'').replace(/\s/g,'');
  if(rest)return 0;const n=(t.match(EMOJI_RE)||[]).length;return n>=1&&n<=3?n:0}
-function richText(m){let h=esc(m.text).replace(/\n/g,'<br>');
- h=h.replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">$1</a>');
+function linkRisk(url){try{const u=new URL(url);const host=u.hostname.toLowerCase();const reasons=[];
+ if(u.protocol!=='https:')reasons.push('It does not use HTTPS');
+ if(/^\d{1,3}(\.\d{1,3}){3}$/.test(host))reasons.push('It uses a raw IP address instead of a site name');
+ if(host.includes('xn--'))reasons.push('The site name uses punycode, which can imitate a real site');
+ if(['bit.ly','tinyurl.com','t.co','goo.gl','rb.gy','cutt.ly','is.gd'].includes(host))reasons.push('It is a shortened link — the real destination is hidden');
+ if(url.includes('@')&&url.indexOf('@')<url.indexOf('/',8))reasons.push('It contains @ before the site name, a common trick');
+ if(host.split('.').length>4)reasons.push('It has many subdomains, which can imitate a real site');
+ if(/\.(zip|mov|top|xyz|click|loan|work)$/.test(host))reasons.push('This domain ending is often used for scams');
+ return reasons}catch(e){return['This link looks invalid']}}
+function safeLinkClick(e){const a=e.target.closest('[data-safe-link]');if(!a)return;
+ const url=a.dataset.safeLink;const reasons=linkRisk(url);
+ if(!reasons.length)return;
+ e.preventDefault();e.stopPropagation();
+ openSheet(`<h3>Check this link</h3><p style="color:var(--muted);font-size:13.5px;line-height:1.55;word-break:break-all">${esc(url)}</p>
+ <p style="font-size:14px;line-height:1.6"><b>Be careful:</b><br>${reasons.map(r=>'• '+esc(r)).join('<br>')}</p>
+ <p style="color:var(--muted);font-size:13px">Never enter your password or OTP on a site someone sent you.</p>
+ <button class="primary" style="max-width:none;background:#ff9500" id="linkGoAnyway">Open anyway</button>
+ <button class="pbtn" id="linkStay">Stay safe — do not open</button>`);
+ $('linkStay').onclick=closeSheet;
+ $('linkGoAnyway').onclick=()=>{closeSheet();window.open(url,'_blank','noopener')}}
+document.addEventListener('click',safeLinkClick,true);
+function richText(m){let h=esc(m.text);const codes=[];
+ h=h.replace(/```([\s\S]*?)```/g,(f,c)=>{codes.push('<pre><code>'+c.replace(/^\n|\n$/g,'')+'</code></pre>');return '\u0001'+(codes.length-1)+'\u0002'});
+ h=h.replace(/`([^`\n]+)`/g,(f,c)=>{codes.push('<code>'+c+'</code>');return '\u0001'+(codes.length-1)+'\u0002'});
+ h=h.replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>');
+ h=h.replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<i>$2</i>');
+ h=h.replace(/(^|\s)_([^_\n]+)_/g,'$1<i>$2</i>');
+ h=h.replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" data-safe-link="$1" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">$1</a>');
  h=h.replace(/@([a-z0-9_.]{3,20})/gi,(full,un)=>{const u=S.users.find(x=>(x.username||'').toLowerCase()===un.toLowerCase());
   return u?'<span class="mention">@'+esc(un)+'</span>':full});
+ h=h.replace(/\n/g,'<br>');
+ h=h.replace(/\u0001(\d+)\u0002/g,(f,i)=>codes[+i]);
  return h}
 let _inviteChecked=false;
 function applyState(st){const prev=S;S=st;
- try{localStorage.nobiProfileSnap=JSON.stringify({name:st.me.name,username:st.me.username,bio:st.me.bio,link:st.me.link,avatar:st.me.avatar,note:st.me.note,accent:st.me.accent,wallpaper:st.me.wallpaper,fontSize:st.me.fontSize,bubbleStyle:st.me.bubbleStyle,privacy:st.me.privacy,autoTranslate:st.me.autoTranslate})}catch(e){}
+ try{localStorage.nobiProfileSnap=JSON.stringify({name:st.me.name,username:st.me.username,bio:st.me.bio,link:st.me.link,avatar:st.me.avatar,note:st.me.note,accent:st.me.accent,wallpaper:st.me.wallpaper,fontSize:st.me.fontSize,bubbleStyle:st.me.bubbleStyle,privacy:st.me.privacy})}catch(e){}
  if(!_inviteChecked){_inviteChecked=true;const code=new URLSearchParams(location.search).get('invite');
   if(code){history.replaceState(null,'',location.pathname);
    setTimeout(async()=>{const j=await api('/api/join-invite',{code});
@@ -802,9 +833,15 @@ $('authBtn').onclick=async()=>{if(authBusy)return;
  if(authMode==='signup'&&!$('authName').value.trim()){$('joinErr').textContent='Enter your name';return}
  authBusy=true;$('authBtn').disabled=true;$('authBtn').textContent='Please wait...';
  try{const r=await fetch(authMode==='signup'?'/api/signup':'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({name:$('authName').value.trim(),username,password})});
+   body:JSON.stringify({name:$('authName').value.trim(),username,password,pin:window._loginPin||''})});
   const j=await r.json().catch(()=>({ok:false}));
-  if(!j.ok||!j.sessionId){$('joinErr').textContent=j.error||'Failed, try again';return}
+  if(!j.ok||!j.sessionId){if(j.needPin){openSheet(`<h3>2-step PIN</h3><p style="color:var(--muted);font-size:13.5px">${esc(j.error||'Enter your 2-step PIN')}</p>
+     <input type="text" id="loginPin" inputmode="numeric" maxlength="6" placeholder="PIN" style="text-align:center;letter-spacing:8px;font-size:22px">
+     <button class="primary" style="max-width:none" id="loginPinGo">Continue</button>`);
+     $('loginPinGo').onclick=()=>{window._loginPin=$('loginPin').value.trim();closeSheet();$('authBtn').click()};
+     setTimeout(()=>$('loginPin').focus(),300);return}
+    $('joinErr').textContent=j.error||'Failed, try again';return}
+  window._loginPin='';
   sessionId=j.sessionId;
   try{if($('rememberMe').checked){localStorage.nobiSession=sessionId;sessionStorage.removeItem('nobiSession');
     localStorage.nobiCred=JSON.stringify({username,password,name:$('authName').value.trim()||(j.state&&j.state.me.name)||username})}
@@ -847,7 +884,7 @@ function renderInbox(){if(!S)return;$('myNameHdr').textContent=S.me.username?'@'
   &&(chatFolder==='archived'?c.archived:!c.archived||q)
   &&(chatFolder!=='unread'||c.unread>0)
   &&(chatFolder!=='groups'||c.type==='group'||c.type==='channel')
-  &&(chatFolder!=='fav'||c.favourite)).sort((a,b)=>(b.pinnedChat-a.pinnedChat)||(b.updated-a.updated));
+  &&(chatFolder!=='fav'||c.favourite)).sort((a,b)=>(b.pinnedChat-a.pinnedChat)||(a.pinnedChat&&b.pinnedChat?((a.pinOrder||9e15)-(b.pinOrder||9e15))||(b.updated-a.updated):(b.updated-a.updated)));
  $('chatList').innerHTML=convs.length?convs.map(c=>{
   const other=c.type==='dm'?userById(c.members.find(id=>id!==S.me.id)):null;
   const active=other?other.active:c.type==='room';const pvName=c.type==='saved'?'Saved messages':c.name;
@@ -861,13 +898,13 @@ function renderInbox(){if(!S)return;$('myNameHdr').textContent=S.me.username?'@'
    <button style="background:#d62976" data-rowact="archive" data-conv2="${c.id}">${icon('trash')}${c.archived?'Unarchive':'Archive'}</button></div>
   <div class="row row-inner ${c.unread?'unread':''}" data-conv="${c.id}">
    <div class="avwrap"><div class="ring ${active?'':'noring'}"><div class="av">${c.type==='saved'?icon('bookmark'):c.type==='room'?icon('chat'):c.type==='group'?icon('users'):c.type==='channel'?icon('mega'):avInner(other||{name:c.name})}</div></div>${active?'<div class="dot"></div>':''}</div>
-   <div class="mid"><div class="nm">${esc(c.name)}</div><div class="pv">${pv}</div></div>
+   <div class="mid"><div class="nm">${esc(c.name)}</div><div class="pv">${pv}</div></div>${c.pinnedChat?`<span class="drag-handle" data-drag="${c.id}" title="Drag to reorder pinned chats" aria-label="Drag to reorder">≡</span>`:''}
    ${locked?`<span style="color:var(--accent)">${icon('lock')}</span>`:''}${c.muted?`<span style="color:var(--muted2)">${icon('eyeoff')}</span>`:''}${c.favourite?`<span style="color:#f5b301" title="Favourite">${icon('star')}</span>`:''}${c.pinnedChat?`<span style="color:var(--accent)">${icon('pin')}</span>`:''}${c.mentionUnread?`<span class="badge" style="background:#d62976" title="You were mentioned">@</span>`:''}${c.unread?`<div class="badge">${c.unread}</div>`:''}</div></div>`}).join('')
   :`<div class="empty"><div>${icon('chat')}</div>${chatFolder==='fav'?'No favourite chats yet.<br>Long-press a chat and tap Add to favourites.':chatFolder==='unread'?'No unread chats. All caught up!':chatFolder==='archived'?'No archived chats.':'No chats found.<br>Tap the compose icon to start one.'}</div>`;
  document.querySelectorAll('[data-rowact]').forEach(b=>b.onclick=async e=>{e.stopPropagation();
   const c=S.convs.find(x=>x.id===b.dataset.conv2);const act=b.dataset.rowact;
   const body={convId:c.id};body[act]=act==='pin'?!c.pinnedChat:act==='mute'?!c.muted:!c.archived;
-  await api('/api/conv-pref',body);
+  const rj=await api('/api/conv-pref',body);if(!rj.ok){toast(rj.error||'Failed');return}
   const label=act==='pin'?(body.pin?'Chat pinned':'Chat unpinned'):act==='mute'?(body.mute?'Chat muted':'Chat unmuted'):(body.archive?'Chat archived':'Chat unarchived');
   toast(label,async()=>{const inv={convId:c.id};inv[act]=!body[act];await api('/api/conv-pref',inv);toast('Undone')})});
  document.querySelectorAll('[data-conv]').forEach(el=>{const c=S.convs.find(x=>x.id===el.dataset.conv);
@@ -893,6 +930,18 @@ function renderInbox(){if(!S)return;$('myNameHdr').textContent=S.me.username?'@'
   el.addEventListener('contextmenu',e=>{e.preventDefault();chatRowMenu(c)});
   el.addEventListener('click',e=>{if(!swiped)openConv(el.dataset.conv)})});
 }
+document.querySelectorAll('[data-drag]').forEach(hd=>{hd.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();
+  const wrap=hd.closest('.row-wrap');const list=$('chatList');let moved=false;
+  const move=ev=>{const y=ev.clientY;moved=true;
+   const rows=[...list.querySelectorAll('.row-wrap')].filter(r=>r!==wrap&&r.querySelector('[data-drag]'));
+   const after=rows.find(r=>{const b=r.getBoundingClientRect();return y<b.top+b.height/2});
+   if(after)list.insertBefore(wrap,after);else{const last=rows[rows.length-1];if(last)last.after(wrap)}};
+  const up=async()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);
+   if(!moved)return;
+   const order=[...list.querySelectorAll('[data-drag]')].map(x=>x.dataset.drag);
+   const j=await api('/api/conv-pref',{convId:hd.dataset.drag,pinOrder:order});
+   toast(j.ok?'Pinned order saved':(j.error||'Reorder failed'));renderInbox()};
+  document.addEventListener('pointermove',move);document.addEventListener('pointerup',up)})});
 document.querySelectorAll('[data-folder]').forEach(b=>b.onclick=()=>{chatFolder=b.dataset.folder;
  document.querySelectorAll('[data-folder]').forEach(x=>x.classList.toggle('on',x===b));renderInbox()});
 let _searchT=null;
@@ -936,12 +985,21 @@ function chatRowMenu(c){openSheet(`<h3>${esc(c.name)}</h3>
  <button class="act" id="crmLock">${icon('lock')}${isChatLocked(c.id)?'Remove chat lock':'Lock chat with PIN'}</button>
  <button class="act" id="crmArchive">${icon('trash')}${c.archived?'Unarchive':'Archive'} chat</button>`);
  $('crmLock').onclick=()=>toggleChatLock(c);
- const go=async(body,msg)=>{closeSheet();await api('/api/conv-pref',{convId:c.id,...body});toast(msg)};
+ const go=async(body,msg)=>{closeSheet();const j=await api('/api/conv-pref',{convId:c.id,...body});toast(j.ok?msg:(j.error||'Failed'))};
  $('crmPin').onclick=()=>go({pin:!c.pinnedChat},c.pinnedChat?'Chat unpinned':'Chat pinned');
  $('crmMute').onclick=()=>go({mute:!c.muted},c.muted?'Chat unmuted':'Chat muted');
  $('crmUnread').onclick=()=>go({markUnread:true},'Marked as unread');
  $('crmFav').onclick=()=>go({fav:!c.favourite},c.favourite?'Removed from favourites':'Added to favourites');
  $('crmArchive').onclick=()=>go({archive:!c.archived},c.archived?'Chat unarchived':'Chat archived')}
+function reportSheet(userId,msgId){const u=userById(userId);if(!u)return;
+ openSheet(`<h3>Report ${esc(u.name)}</h3>
+ <p style="color:var(--muted);font-size:13.5px;line-height:1.55">Your report is saved with ${msgId?'this message':'this account'} for review. The other person is not told who reported.</p>
+ ${[['spam','Spam'],['harassment','Harassment or abuse'],['scam','Scam or fraud'],['inappropriate','Inappropriate content'],['other','Something else']].map(([v,l])=>`<button class="act" data-report-reason="${v}">${icon('shield')}${l}</button>`).join('')}
+ <div class="set-row" style="border:0;padding:10px 2px"><span>${icon('ban')}</span><div class="mid">Also block this person<small>They will not be able to message you</small></div><button class="switch" id="reportBlock" aria-label="Also block"></button></div>`);
+ let block=false;$('reportBlock').onclick=()=>{block=!block;$('reportBlock').classList.toggle('on',block)};
+ document.querySelectorAll('[data-report-reason]').forEach(b=>b.onclick=async()=>{
+  const j=await api('/api/report',{userId,msgId:msgId||null,reason:b.dataset.reportReason,block});
+  closeSheet();toast(j.ok?('Report sent'+(j.blocked?' and person blocked':'')):(j.error||'Report failed'))})}
 function profilePreview(u){if(!u)return;if(u.id!==S.me.id)api('/api/profile-view',{userId:u.id});const blocked=(S.me.blocked||[]).includes(u.id);
  const chats=S.convs.filter(c=>c.members.includes(u.id)).length;
  const groups=S.convs.filter(c=>c.type==='group'&&c.members.includes(u.id)).length;
@@ -953,10 +1011,12 @@ function profilePreview(u){if(!u)return;if(u.id!==S.me.id)api('/api/profile-view
  ${u.link?`<div><a href="${esc(u.link)}" target="_blank" rel="noopener">${esc(u.link.replace(/^https?:\/\//,''))}</a></div>`:''}
  <div style="color:var(--muted)">${u.note?'"'+esc(u.note)+'"':u.active?'Active now':u.lastSeen?'Active '+fmtTime(u.lastSeen):''}</div></div>
  ${u.id!==S.me.id?`<div class="prof-btns"><button class="pbtn" style="margin:0" id="ppMsg">Message</button>
- <button class="pbtn ${blocked?'':'red'}" style="margin:0" id="ppBlock">${blocked?'Unblock':'Block'}</button></div>`:''}</div>`);
+ <button class="pbtn ${blocked?'':'red'}" style="margin:0" id="ppBlock">${blocked?'Unblock':'Block'}</button></div>
+ <button class="pbtn red" id="ppReport">Report</button>`:''}</div>`);
  const b=$('ppMsg');if(b)b.onclick=()=>{closeSheet();openDM(u.id)};
  const bl=$('ppBlock');if(bl)bl.onclick=async()=>{await api('/api/block',{userId:u.id,block:!blocked});
-  toast(blocked?'Unblocked':'Blocked');closeSheet()}}
+  toast(blocked?'Unblocked':'Blocked');closeSheet()};
+ const rp=$('ppReport');if(rp)rp.onclick=()=>reportSheet(u.id,null)}
 $('peopleSearch').oninput=renderPeople;
 // avatar long-press preview (people + notes) via delegation
 document.addEventListener('touchstart',e=>{const av=e.target.closest('.avwrap');if(!av)return;
@@ -1019,6 +1079,8 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
  <div class="set-row" id="closeFriendsRow" style="cursor:pointer"><span>${icon('users')}</span><div class="mid">Close friends<small>${(S.closeFriends||[]).length} people · green-ring stories</small></div></div>
  <div class="set-row" id="visitorsRow" style="cursor:pointer"><span>${icon('eyeoff')}</span><div class="mid">Profile visitors<small>${(S.profileVisitors||[]).length} recent</small></div></div>
  <div class="set-row" id="reminderRow" style="cursor:pointer"><span>${icon('clock')}</span><div class="mid">Set a reminder<small>Remind yourself later</small></div></div>
+ <div class="set-row" id="autoArchRow" style="cursor:pointer"><span>${icon('clock')}</span><div class="mid">Auto-archive old chats<small>${S.me.autoArchiveDays?('Chats quiet for '+S.me.autoArchiveDays+' day'+(S.me.autoArchiveDays===1?'':'s')+' move to Archived (pinned/favourite stay)'):'Off'}</small></div></div>
+ <div class="set-row" id="twoStepRow" style="cursor:pointer"><span>${icon('shield')}</span><div class="mid">2-step PIN login<small>${S.me.twoStepOn?'On — PIN needed after password':'Off — extra PIN after password'}</small></div></div>
  <div class="set-row" id="blockedRow" style="cursor:pointer"><span>${icon('ban')}</span><div class="mid">Blocked<small>${(S.me.blocked||[]).length} blocked</small></div><span style="color:var(--muted2)">${icon('back')}</span></div>
  <div class="set-row" id="starredRow" style="cursor:pointer"><span>${icon('star')}</span><div class="mid">Starred messages<small>${(S.starred||[]).length} starred</small></div></div>
  <div class="set-row" id="savedRow" style="cursor:pointer"><span>${icon('bookmark')}</span><div class="mid">Saved messages<small>Message yourself</small></div></div>
@@ -1028,7 +1090,6 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
  <div class="set-row" id="contactsRow" style="cursor:pointer"><span>${icon('users')}</span><div class="mid">Imported contacts<small>${(S.me.contacts||[]).length} contacts · import a .vcf file</small></div></div>
  <div class="set-row"><span>${icon('shield')}</span><div class="mid">Automatic backup<small>${S.me.lastBackupAt?'Last backup '+fmtTime(S.me.lastBackupAt):'Daily backup of chats and calls'}</small></div><button class="switch ${S.me.backupAuto?'on':''}" id="setBackup" aria-label="Toggle automatic backup"></button></div>
  <div class="set-row" id="backupNowRow" style="cursor:pointer"><span>${icon('download')}</span><div class="mid">Back up now<small>Download a chat backup file</small></div></div>
- <div class="set-row"><span>${icon('chat')}</span><div class="mid">Auto-translate messages<small>Hindi &harr; English, automatically in chats</small></div><button class="switch ${S.me.autoTranslate?'on':''}" id="setAutoTr" aria-label="Toggle auto translate"></button></div>
  <div class="set-row" id="qrApproveRow" style="cursor:pointer"><span>${icon('grid')}</span><div class="mid">Approve QR login<small>Log in on another device with a code</small></div></div>
  <div class="set-row" id="ghBackupRow" style="cursor:pointer"><span>${icon('shield')}</span><div class="mid">Server backup<small>${S.me.backupStatus&&S.me.backupStatus.githubConfigured?('Encrypted GitHub backup on'+(S.me.backupStatus.lastBackupAt?' · last '+fmtTime(S.me.backupStatus.lastBackupAt):'')):'Not set up — tap to see how'}</small></div></div>
  <div class="set-row" id="exportRow" style="cursor:pointer"><span>${icon('share')}</span><div class="mid">Export chats<small>Download TXT or JSON</small></div></div>
@@ -1045,6 +1106,20 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
  $('setOnline').onclick=async()=>{await api('/api/privacy',{online:priv.online===false});toast('Privacy updated')};
  $('setSeen').onclick=async()=>{await api('/api/privacy',{seen:priv.seen===false});toast('Privacy updated')};
  $('blockedRow').onclick=showBlocked;
+ $('autoArchRow').onclick=()=>{openSheet('<h3>Auto-archive old chats</h3><p style="color:var(--muted);font-size:13.5px;line-height:1.5">Chats with no new message for this long move to Archived by themselves. Pinned, favourite and unread chats stay. A new message brings the chat back.</p>'
+  +[[0,'Off'],[1,'After 1 day'],[7,'After 7 days'],[30,'After 30 days']].map(([v,l])=>`<button class="act" data-aa="${v}">${icon('clock')}${l}${(+S.me.autoArchiveDays||0)===v?' ✓':''}</button>`).join(''));
+  document.querySelectorAll('[data-aa]').forEach(b=>b.onclick=async()=>{const j=await api('/api/prefs',{autoArchiveDays:+b.dataset.aa});
+   closeSheet();toast(j.ok?(+b.dataset.aa?'Auto-archive on':'Auto-archive off'):(j.error||'Failed'))})};
+ $('twoStepRow').onclick=()=>{openSheet(`<h3>2-step PIN login</h3>
+  <p style="color:var(--muted);font-size:13.5px;line-height:1.55">${S.me.twoStepOn?'2-step PIN is ON. Enter your password and a new PIN to change it, or remove it below.':'After your password, login will also ask for this PIN. Keep it safe — without it you cannot log in.'}</p>
+  <input type="password" id="tsPass" placeholder="Account password" autocomplete="current-password">
+  <input type="text" id="tsPin" inputmode="numeric" maxlength="6" placeholder="New PIN (4-6 digits)" style="text-align:center;letter-spacing:6px">
+  <button class="primary" style="max-width:none" id="tsGo">${S.me.twoStepOn?'Change PIN':'Turn on 2-step PIN'}</button>
+  ${S.me.twoStepOn?'<button class="pbtn red" id="tsOff">Remove 2-step PIN</button>':''}`);
+  $('tsGo').onclick=async()=>{const j=await api('/api/two-step',{password:$('tsPass').value,pin:$('tsPin').value.trim()});
+   if(j.ok){closeSheet();toast('2-step PIN saved')}else toast(j.error||'Failed')};
+  const off=$('tsOff');if(off)off.onclick=async()=>{const j=await api('/api/two-step',{password:$('tsPass').value,pin:null});
+   if(j.ok){closeSheet();toast('2-step PIN removed')}else toast(j.error||'Enter your password first')}};
  $('closeFriendsRow').onclick=closeFriendsSheet;
  $('visitorsRow').onclick=visitorsSheet;
  $('reminderRow').onclick=reminderSheet;
@@ -1071,8 +1146,6 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
  $('logoutRow').onclick=doLogout;
  $('savedRow').onclick=()=>{const c=S.convs.find(x=>x.type==='saved');if(c)openConv(c.id)};
  $('exportRow').onclick=()=>exportChats(null);
- $('setAutoTr').onclick=async()=>{const on=!S.me.autoTranslate;const j=await api('/api/prefs',{autoTranslate:on});
-  if(j.ok)toast(on?'Auto-translate on':'Auto-translate off')};
  $('qrApproveRow').onclick=()=>qrApproveSheet('');
  $('ghBackupRow').onclick=async()=>{const bs=S.me.backupStatus||{};
   if(bs.githubConfigured){toast('Backing up to GitHub...');
@@ -1292,7 +1365,8 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
    inner+=`<div class="poll-q">${esc(m.poll.question)}</div>`+m.poll.options.map((o,oi)=>
     `<button class="poll-opt" data-poll="${m.id}" data-opt="${oi}"><div class="fill" style="width:${total?Math.round(o.votes/total*100):0}%"></div>
      <span><span>${o.mine?'✓ ':''}${esc(o.text)}</span><span>${total?Math.round(o.votes/total*100):0}%</span></span></button>`).join('')
-    +`<div class="edited" style="margin-top:6px">${total} vote${total===1?'':'s'}</div>`}
+    +`<div class="edited" style="margin-top:6px">${total} vote${total===1?'':'s'}${m.poll.anonymous?' · Anonymous poll':''}</div>`
+     +(!m.poll.anonymous&&total?m.poll.options.map(o=>o.voters&&o.voters.length?`<div class="edited">${esc(o.text)}: ${esc(o.voters.join(', '))}</div>`:'').join(''):'')}
   else{if(m.sticker)inner+=stickerSvg(m.sticker);
    if(m.file)inner+=`<a class="file-card" href="${m.file.data}" download="${esc(m.file.name)}"><span class="file-ic">${icon('file')}</span><span style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.file.name)}</b><small style="opacity:.75">${m.file.size?Math.max(1,Math.round(m.file.size/1024))+' KB · ':''}Tap to download</small></span></a>`;
    if(m.location)inner+=`<a class="loc-card" href="https://www.google.com/maps?q=${m.location.lat},${m.location.lng}" target="_blank" rel="noopener"><span class="loc-map">${icon('mappin')}</span><b>${esc(m.location.label||'Shared location')}</b><br><small style="opacity:.75">${(+m.location.lat).toFixed(5)}, ${(+m.location.lng).toFixed(5)} · Open in Maps</small></a>`;
@@ -1300,17 +1374,15 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
    if(m.viewOnce&&!me)inner+=m.viewOnceOpened
      ?`<span class="vo-btn" style="cursor:default"><span class="vo-ic">${icon('eyeoff')}</span><span>Opened<small>View once photo</small></span></span>`
      :`<button class="vo-btn" data-viewonce="${m.id}"><span class="vo-ic">${icon('eyeoff')}</span><span>View once photo<small>Tap to open — one time only</small></span></button>`;
-   else if(m.photos&&m.photos.length)inner+=`<span class="album n${Math.min(m.photos.length,4)}">${m.photos.map(p=>`<img src="${p}" alt="Photo">`).join('')}</span>`
+   else if(m.photos&&m.photos.length)inner+=(m.spoiler?`<span class="spoiler-wrap" data-spoiler="${m.id}"><span class="spoiler-tag">Spoiler — tap to reveal</span>`:'')+`<span class="album n${Math.min(m.photos.length,4)}">${m.photos.map(p=>`<img src="${p}" alt="Photo">`).join('')}</span>`+(m.spoiler?'</span>':'')
      +(m.viewOnce?`<div class="edited" style="margin-top:5px">${m.viewOnceOpenedBy&&m.viewOnceOpenedBy.length?'Opened by '+esc(m.viewOnceOpenedBy.join(', ')):'View once album · not opened yet'}</div>`:'');
-   else if(m.photo)inner+=`<img src="${m.photo}" alt="Photo">`+(m.viewOnce?`<div class="edited" style="margin-top:5px">${me?(m.viewOnceOpenedBy&&m.viewOnceOpenedBy.length?'Opened by '+esc(m.viewOnceOpenedBy.join(', ')):'View once photo · not opened yet'):'View once photo'}</div>`:'');
+   else if(m.photo)inner+=(m.spoiler?`<span class="spoiler-wrap" data-spoiler="${m.id}"><span class="spoiler-tag">Spoiler — tap to reveal</span><img src="${m.photo}" alt="Photo"></span>`:`<img src="${m.photo}" alt="Photo">`)+(m.viewOnce?`<div class="edited" style="margin-top:5px">${me?(m.viewOnceOpenedBy&&m.viewOnceOpenedBy.length?'Opened by '+esc(m.viewOnceOpenedBy.join(', ')):'View once photo · not opened yet'):'View once photo'}</div>`:'');
    if(m.voice){const bars=Array.from({length:26},(_,i)=>{const h=6+Math.round(20*Math.abs(Math.sin(i*1.7+m.id.charCodeAt(i%m.id.length))));return `<i style="height:${h}px"></i>`}).join('');
     const vs=localStorage.nobiVoiceSpeed||'1';
-    inner+=`<div class="wave" aria-hidden="true">${bars}</div><audio controls preload="metadata" src="${m.voice}"></audio><div class="speedrow">${[['0.7','Deep'],['1','1x'],['1.5','1.5x'],['2','2x']].map(([v,l])=>`<button data-speed="${v}" class="${vs===v?'on':''}">${l}</button>`).join('')}<button data-transcribe="${m.id}">Transcribe</button></div><div class="translated" id="tr-${m.id}" style="display:none"></div>`}
+    inner+=`<div class="wave" aria-hidden="true">${bars}</div><audio controls preload="metadata" src="${m.voice}"></audio><div class="speedrow">${[['0.7','Deep'],['1','1x'],['1.5','1.5x'],['2','2x']].map(([v,l])=>`<button data-speed="${v}" class="${vs===v?'on':''}">${l}</button>`).join('')}<button data-transcribe="${m.id}">Transcribe</button></div><div class="voice-tr" id="tr-${m.id}" style="display:${m.voiceTranscript?'block':'none'}">${m.voiceTranscript?esc(m.voiceTranscript):''}</div>`}
    if(m.text){const eo=emojiOnly(m.text);inner+=eo?`<span class="e${eo}">${esc(m.text.trim())}</span>`:richText(m)}
-   if(m.linkPreview)inner+=`<a class="link-card" href="${esc(m.linkPreview.url)}" target="_blank" rel="noopener"><b>${esc(m.linkPreview.title)}</b><small>${esc(m.linkPreview.host)}</small></a>`;
-   if(!me&&m.text&&!m.photo&&!m.voice&&m.text.trim().length>1){const tr=translations[m.id];
-    inner+=tr?`<div class="translated">${esc(tr)}</div><span class="translate-link" data-translate="${m.id}">Hide translation</span>`
-             :`<span class="translate-link" data-translate="${m.id}">Translate</span>`}}
+   if(m.linkPreview)inner+=`<a class="link-card" href="${esc(m.linkPreview.url)}" data-safe-link="${esc(m.linkPreview.url)}" target="_blank" rel="noopener"><b>${esc(m.linkPreview.title)}</b><small>${esc(m.linkPreview.host)}</small></a>`;
+   }
   if(m.scheduled&&!m.unsent)inner+=' <span class="edited">(scheduled)</span>';
   if(m.edited&&!m.unsent)inner+=` <span class="edited">· Edited</span>`;
   if(m.forwarded&&!m.unsent)html+=`<div class="fwd-label ${me?'me':''}">Forwarded${m.forwardedCount?' · forwarded '+m.forwardedCount+' time'+(m.forwardedCount===1?'':'s'):''}</div>`;
@@ -1328,6 +1400,7 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
  lastMsgCount=msgs.length;
  // poll vote
  box.querySelectorAll('[data-poll]').forEach(b=>b.onclick=()=>api('/api/poll-vote',{msgId:b.dataset.poll,option:+b.dataset.opt}));
+ box.querySelectorAll('[data-spoiler]').forEach(el=>el.onclick=e=>{e.stopPropagation();el.classList.toggle('revealed')});
  box.querySelectorAll('[data-viewonce]').forEach(b=>b.onclick=async e=>{e.stopPropagation();
   const j=await api('/api/view-once',{msgId:b.dataset.viewonce});
   if(!j.ok){toast(j.error||'Already opened');return}
@@ -1336,16 +1409,6 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
    +'<p style="color:var(--muted);font-size:13px;text-align:center">This photo cannot be opened again after you close it.</p>'
    +'<button class="primary" style="max-width:none" id="voClose">Close</button>');
   $('voClose').onclick=closeSheet});
- box.querySelectorAll('[data-translate]').forEach(el=>el.onclick=async e=>{e.stopPropagation();const m=msgs.find(x=>x.id===el.dataset.translate);if(!m)return;
-  if(translations[m.id]){delete translations[m.id];renderThread(false);return}
-  el.textContent='Translating...';
-  const ROMAN_HINDI=['kaise','kaisa','kaisi','ho','hai','hain','nahi','kya','kyun','kab','kahan','mera','meri','tum','aap','bhai','yaar','acha','accha','theek','thik','bahut','bhot','kuch','abhi','kal','aaj','raha','rahi','kar','karo','kr','mat','bhi','toh','aur','lekin','phir','fir','hoga','chahiye','batao','bolo','sun','dekh','ghar','khana','pani','chai','dost','pyaar','mohabbat','shukriya','dhanyavaad','namaste','samajh','pata','lagta','hota','hoti','gaya','gayi','aaya','aayi','diya','liya','karna','hona','wala','wali','sab','koi','kisi','uska','iska','unka','hamara','tumhara','apna','apni','zyada','jyada','kam','bada','chota','naya','purana','jaldi','dheere','sath','saath','bina','liye','baad','pehle','phle','upar','neeche','andar','bahar'];
-  const words=m.text.toLowerCase().replace(/[^a-z\s]/g,' ').split(/\s+/).filter(Boolean);
-  const romanHits=words.filter(w=>ROMAN_HINDI.includes(w)).length;
-  const isHindi=/[\u0900-\u097F]/.test(m.text)||(words.length>=2&&romanHits>=2)||(words.length===1&&romanHits===1);
-  const j=await api('/api/translate',{text:m.text,from:isHindi?'hi':'en',to:isHindi?'en':'hi'});
-  if(j.ok&&j.translated){translations[m.id]=j.translated;renderThread(false)}
-  else{el.textContent='Translate';toast(j.error||'Translation failed — try again')}});
  box.querySelectorAll('.speedrow button').forEach(b=>b.onclick=e=>{e.stopPropagation();
   const audio=b.closest('.bub').querySelector('audio');if(!audio)return;
   audio.playbackRate=+b.dataset.speed;audio.preservesPitch=+b.dataset.speed>=1;
@@ -1353,9 +1416,11 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
   b.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));audio.play()});
  box.querySelectorAll('[data-contact-msg]').forEach(b=>b.onclick=e=>{e.stopPropagation();openDM(b.dataset.contactMsg)});
  box.querySelectorAll('[data-transcribe]').forEach(b=>b.onclick=e=>{e.stopPropagation();
-  const out=document.getElementById('tr-'+b.dataset.transcribe);const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){out.style.display='block';out.textContent='Transcription is not available in this browser. Browser speech recognition works only for live microphone input, not saved voice notes — no fake transcript is shown.';return}
-  out.style.display='block';out.textContent='Browser speech recognition only transcribes live microphone input, not saved audio. Tap Dictate reply and speak to write your reply.';
+  const out=document.getElementById('tr-'+b.dataset.transcribe);const mm=msgs.find(x=>x.id===b.dataset.transcribe);
+  if(mm&&mm.voiceTranscript){out.style.display='block';out.textContent=mm.voiceTranscript;return}
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){out.style.display='block';out.textContent='No transcript for this voice note. Transcripts are captured live while recording where the browser supports speech recognition — no fake transcript is shown.';return}
+  out.style.display='block';out.textContent='No transcript for this voice note (it was recorded without live speech recognition). Tap Dictate reply and speak to write your reply.';
   const db=document.createElement('button');db.className='pbtn';db.style.cssText='margin:8px 0 0;padding:9px';db.textContent='Dictate reply';
   db.onclick=()=>{const rec=new SR();rec.lang=navigator.language||'en-IN';rec.interimResults=false;
    rec.onresult=ev=>{const t=ev.results[0][0].transcript;msgInput.value=(msgInput.value+' '+t).trim();autoGrow();toast('Dictation added to message box')};
@@ -1398,7 +1463,6 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
  box.querySelectorAll('audio').forEach(a=>{const vs=+(localStorage.nobiVoiceSpeed||1);
   a.playbackRate=vs;a.preservesPitch=vs>=1});
  renderQuickReplies(c,msgs);
- if(S.me.autoTranslate)autoTranslateVisible(msgs);
  if(document.getElementById('scr-thread').classList.contains('on')){
   const lastM=msgs[msgs.length-1];const key=curConv+':'+(lastM?lastM.id:'');
   if(key!==lastSeenKey){lastSeenKey=key;clearTimeout(window._seenT);
@@ -1406,15 +1470,6 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
     api('/api/seen',{convId:curConv,seenIds:vanishIds})},400)}}
 }
 
-const _autoTrBusy=new Set();
-async function autoTranslateVisible(msgs){
- const todo=msgs.filter(m=>m.senderId!==S.me.id&&m.text&&!m.unsent&&m.text.trim().length>1&&!translations[m.id]&&!_autoTrBusy.has(m.id)).slice(-5);
- for(const m of todo){_autoTrBusy.add(m.id);
-  const isHindi=/[\u0900-\u097F]/.test(m.text)||/\b(kaise|hai|nahi|kya|bhai|yaar|acha|theek|bahut|abhi|kal|aaj|raha|karo|bhi|aur|phir|chahiye|batao|ghar|dost|samajh|lagta|gaya|aaya|karna|wala|sab|koi|mera|tum|aap)\b/i.test(m.text);
-  try{const j=await api('/api/translate',{text:m.text,from:isHindi?'hi':'en',to:isHindi?'en':'hi'});
-   if(j.ok&&j.translated&&translations[m.id]!==j.translated){translations[m.id]=j.translated;renderThread(false)}}
-  catch(e){}
-  _autoTrBusy.delete(m.id)}}
 function renderQuickReplies(c,msgs){const row=$('quickRow');if(!row)return;
  const canPost=c.type!=='channel'||c.adminId===S.me.id;
  const last=[...msgs].reverse().find(m=>!m.unsent);
@@ -1494,6 +1549,8 @@ function msgActions(m){const me=m.senderId===S.me.id;
  <button class="act" id="actStar">${icon('star')}${m.starred?'Unstar':'Star'} message</button>
  <button class="act" id="actForward">${icon('forward')}Forward</button>
  <button class="act" id="actPin">${icon('pin')}${pinned?'Unpin':'Pin'} message</button>
+ <button class="act" id="actRemind">${icon('clock')}Remind me about this</button>
+ ${me?'':`<button class="act red" id="actReport">${icon('shield')}Report</button>`}
  ${m.text?`<button class="act" id="actCopy">${icon('copy')}Copy</button>`:''}
  ${me&&m.text&&!m.vanish?`<button class="act" id="actEdit">${icon('edit')}Edit</button>`:''}
  ${m.edited&&m.editHistory&&m.editHistory.length?`<button class="act" id="actHistory">${icon('clock')}Edit history</button>`:''}
@@ -1516,6 +1573,13 @@ function msgActions(m){const me=m.senderId===S.me.id;
     closeSheet();if(j.ok)toast('Forwarded to '+sel.size+' chat'+(sel.size>1?'s':''));else toast(j.error||'Forward failed')}};
   drawF()};
  $('actPin').onclick=async()=>{closeSheet();const j=await api('/api/pin',{msgId:m.id});if(!j.ok)toast(j.error||'Pin failed')};
+ $('actRemind').onclick=()=>{openSheet(`<h3>Remind me</h3><p style="color:var(--muted);font-size:13.5px">A reminder will arrive in Saved messages.</p>
+  ${[[3600,'In 1 hour'],[3*3600,'In 3 hours'],[86400,'Tomorrow'],[7*86400,'In 7 days']].map(([v,l])=>`<button class="act" data-remind="${v}">${icon('clock')}${l}</button>`).join('')}
+  <input type="datetime-local" id="remindAt"><button class="primary" style="max-width:none" id="remindGo">Set reminder</button>`);
+  const setRem=async at=>{const j=await api('/api/remind',{msgId:m.id,at});closeSheet();toast(j.ok?'Reminder set — it will come in Saved messages':(j.error||'Reminder failed'))};
+  document.querySelectorAll('[data-remind]').forEach(b=>b.onclick=()=>setRem(Date.now()+ +b.dataset.remind*1000));
+  $('remindGo').onclick=()=>{const v=$('remindAt').value;if(!v){toast('Pick a date and time');return}setRem(new Date(v).getTime())}};
+ const arp=$('actReport');if(arp)arp.onclick=()=>reportSheet(m.senderId,m.id);
  $('actReply').onclick=()=>{replyTo=m;closeSheet();updateReplyBar();$('msgInput').focus()};
  const cp=$('actCopy');if(cp)cp.onclick=()=>{navigator.clipboard?.writeText(m.text);closeSheet();toast('Copied')};
  const ed=$('actEdit');if(ed)ed.onclick=()=>{openSheet(`<h3>Edit message</h3><input type="text" id="editInput" value="${esc(m.text)}">
@@ -1556,12 +1620,16 @@ async function sendText(){const text=msgInput.value.trim();if(!text||!curConv)re
  api('/api/typing',{convId:curConv,on:false});renderThread(true)}
 $('sendBtn').onclick=sendText;
 $('heartBtn').onclick=async()=>{$('emojiPanel').classList.remove('on');if(curConv){await api('/api/send',{convId:curConv,heart:true,vanish});renderThread(true)}};
-let mediaRec=null,recChunks=[],recStart=0,recTimerInt=null,recStream=null;
+let mediaRec=null,recChunks=[],recStart=0,recTimerInt=null,recStream=null,recSR=null,recTranscript='';
 let recLocked=false,recPointer=null;
 async function startRecording(){if(!curConv||mediaRec)return;
  if(!navigator.mediaDevices||!window.MediaRecorder){toast('Voice recording is not supported in this browser');return}
  try{recStream=await navigator.mediaDevices.getUserMedia({audio:true})}catch{toast('Microphone permission denied — allow mic to send voice notes');return}
- recChunks=[];mediaRec=new MediaRecorder(recStream);
+ recChunks=[];recTranscript='';mediaRec=new MediaRecorder(recStream);
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(SR){try{recSR=new SR();recSR.lang=navigator.language||'en-IN';recSR.interimResults=true;recSR.continuous=true;
+  recSR.onresult=ev=>{let t='';for(const r of ev.results)t+=r[0].transcript;recTranscript=t.trim()};
+  recSR.onerror=()=>{};recSR.start()}catch(e){recSR=null}}
  recLocked=false;$('recHint').textContent='Slide up to lock · slide left to cancel';
  mediaRec.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data)};
  mediaRec.start();recStart=Date.now();$('recBar').classList.add('on');
@@ -1580,13 +1648,13 @@ $('micBtn').addEventListener('pointerup',e=>{if(!recPointer)return;const dx=e.cl
  else if(dy<-65){recLocked=true;$('recHint').innerHTML='<span class="rec-lock">Recording locked — tap Send or Cancel</span>'}
  else if(mediaRec&&Date.now()-recStart>700)finishRecording(true)});
 $('micBtn').addEventListener('pointercancel',()=>{recPointer=null});
-function stopRecUI(){clearInterval(recTimerInt);$('recBar').classList.remove('on');
+function stopRecUI(){clearInterval(recTimerInt);$('recBar').classList.remove('on');if(recSR){try{recSR.stop()}catch(e){}recSR=null}
  if(recStream){recStream.getTracks().forEach(t=>t.stop());recStream=null}}
 function finishRecording(sendIt){if(!mediaRec)return;const rec=mediaRec;mediaRec=null;recLocked=false;recPointer=null;
  rec.onstop=async()=>{stopRecUI();if(!sendIt||!recChunks.length)return;
   const blob=new Blob(recChunks,{type:rec.mimeType||'audio/webm'});
   if(blob.size>1400000){toast('Voice note too long — keep it under 2 minutes');return}
-  const reader=new FileReader();reader.onload=async()=>{const j=await queueSend({convId:curConv,voice:reader.result,vanish});if(j.ok)renderThread(true)};
+  const tr=recTranscript;const reader=new FileReader();reader.onload=async()=>{const j=await queueSend({convId:curConv,voice:reader.result,voiceTranscript:tr,vanish});if(j.ok)renderThread(true)};
   reader.readAsDataURL(blob)};
  try{rec.stop()}catch{stopRecUI()}}
 $('recSend').onclick=()=>finishRecording(true);
@@ -1702,15 +1770,17 @@ $('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
   const links=S.messages.filter(m=>m.convId===curConv&&m.linkPreview&&!m.unsent);
   openSheet('<h3>Media, links and docs</h3>'
   +(media.length?'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:2px">'+media.map(m=>`<img src="${m.photo}" data-media="${m.id}" style="width:100%;aspect-ratio:1;object-fit:cover;cursor:pointer" alt="Photo">`).join('')+'</div>':'<div class="empty" style="padding:20px">No photos in this chat yet.</div>')
-  +(links.length?'<div class="sec" style="padding-left:2px">Links</div>'+links.map(m=>`<a class="link-card" href="${esc(m.linkPreview.url)}" target="_blank" rel="noopener"><b>${esc(m.linkPreview.title)}</b><small>${esc(m.linkPreview.host)}</small></a>`).join(''):''));
+  +(links.length?'<div class="sec" style="padding-left:2px">Links</div>'+links.map(m=>`<a class="link-card" href="${esc(m.linkPreview.url)}" data-safe-link="${esc(m.linkPreview.url)}" target="_blank" rel="noopener"><b>${esc(m.linkPreview.title)}</b><small>${esc(m.linkPreview.host)}</small></a>`).join(''):''));
   document.querySelectorAll('[data-media]').forEach(img=>img.onclick=()=>openSheet(`<img src="${img.src}" style="width:100%;border-radius:14px" alt="Photo">`))};
  $('pollBtn').onclick=()=>{openSheet(`<h3>Create poll</h3><input type="text" id="pollQ" placeholder="Question" maxlength="120">
   <input type="text" id="pollO1" placeholder="Option 1" maxlength="60"><input type="text" id="pollO2" placeholder="Option 2" maxlength="60">
   <input type="text" id="pollO3" placeholder="Option 3 (optional)" maxlength="60">
+  <div class="set-row" style="border:0;padding:8px 2px"><span>${icon('eyeoff')}</span><div class="mid">Anonymous voting<small>Nobody sees who voted for what</small></div><button class="switch" id="pollAnon" aria-label="Toggle anonymous poll"></button></div>
   <button class="primary" style="max-width:none" id="pollGo">Send poll</button>`);
+  let pollAnon=false;$('pollAnon').onclick=()=>{pollAnon=!pollAnon;$('pollAnon').classList.toggle('on',pollAnon)};
   $('pollGo').onclick=async()=>{const q=$('pollQ').value.trim(),opts=[$('pollO1').value,$('pollO2').value,$('pollO3').value].map(s=>s.trim()).filter(Boolean);
    if(!q||opts.length<2){toast('Add a question and at least 2 options');return}
-   closeSheet();await api('/api/send',{convId:curConv,poll:{question:q,options:opts}});renderThread(true)}};
+   closeSheet();await api('/api/send',{convId:curConv,poll:{question:q,options:opts,anonymous:pollAnon}});renderThread(true)}};
 };
 $('threadSearchBtn').onclick=()=>{if(!curConv)return;
  openSheet(`<h3>Search in chat</h3><input type="text" id="tSearch" placeholder="Search messages" autocomplete="off"><div id="tResults"></div>`);
@@ -1815,7 +1885,7 @@ $('fileInput').onchange=async()=>{const files=[...$('fileInput').files].slice(0,
  toast('Preparing photo'+(files.length>1?'s':'')+'...');
  const pics=(await Promise.all(files.map(shrink))).filter(Boolean);
  if(!pics.length){toast('Could not read that photo');return}
- let viewOnce=false;
+ let viewOnce=false,spoiler=false;
  let editFilter='none',editCrop='original',editRotate=0;
  const applyPhotoEdit=async src=>{if(pics.length>1)return src;const img=new Image();await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=src});
   let sw=img.width,sh=img.height,sx=0,sy=0;
@@ -1835,8 +1905,12 @@ $('fileInput').onchange=async()=>{const files=[...$('fileInput').files].slice(0,
  <div class="set-row" style="border:0;padding:8px 2px"><span>${icon('eyeoff')}</span>
  <div class="mid">View once<small>Receiver can open it only one time</small></div>
  <button class="switch" id="voToggle" aria-label="Toggle view once"></button></div>
+ <div class="set-row" style="border:0;padding:8px 2px"><span>${icon('eyeoff')}</span>
+ <div class="mid">Spoiler blur<small>Photo stays blurred until tapped</small></div>
+ <button class="switch" id="spoilerToggle" aria-label="Toggle spoiler blur"></button></div>
  <button class="primary" style="max-width:none" id="photoSend">Send${pics.length>1?' album':''}</button>`);
  $('voToggle').onclick=()=>{viewOnce=!viewOnce;$('voToggle').classList.toggle('on',viewOnce)};
+  $('spoilerToggle').onclick=()=>{spoiler=!spoiler;$('spoilerToggle').classList.toggle('on',spoiler)};
  document.querySelectorAll('[data-crop]').forEach(b=>b.onclick=()=>{editCrop=b.dataset.crop;
   document.querySelectorAll('[data-crop]').forEach(x=>x.classList.toggle('on',x===b));refreshPhotoPreview()});
  document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{editFilter=b.dataset.filter;
@@ -1844,11 +1918,11 @@ $('fileInput').onchange=async()=>{const files=[...$('fileInput').files].slice(0,
  const pr=$('photoRotate');if(pr)pr.onclick=()=>{editRotate=(editRotate+90)%360;refreshPhotoPreview()};
  $('photoSend').onclick=async()=>{const caption=$('photoCaption').value.trim();closeSheet();
   const edited=pics.length===1?await applyPhotoEdit(pics[0]):null;
-  const body=pics.length>1?{convId:curConv,photos:pics,text:caption,vanish,viewOnce}
-   :{convId:curConv,photo:edited,text:caption,vanish,viewOnce};
+  const body=pics.length>1?{convId:curConv,photos:pics,text:caption,vanish,viewOnce,spoiler}
+   :{convId:curConv,photo:edited,text:caption,vanish,viewOnce,spoiler};
   const j=await api('/api/send',body);
   if(j.ok){msgInput.value='';autoGrow();renderThread(true);
-   toast(viewOnce?'View once photo sent':pics.length>1?'Album sent':'Photo sent')}
+   toast(viewOnce?'View once photo sent':spoiler?'Spoiler photo sent':pics.length>1?'Album sent':'Photo sent')}
   else toast(j.error||'Photo send failed')}};
 /* emoji */
 const EMOJI_CATS={
