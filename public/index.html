@@ -228,12 +228,6 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 .pin-pad button{width:72px;height:72px;border-radius:50%;border:0;background:var(--surface);color:var(--text);font-size:24px;font-weight:700}
 .vbadge{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--accent);color:#fff;vertical-align:-3px;margin-left:4px}
 .vbadge svg{width:10px;height:10px;stroke:#fff;fill:none;stroke-width:3}
-.post{border-bottom:1px solid var(--border);padding:14px 16px}
-.post-head{display:flex;align-items:center;gap:11px}.post-head .avwrap{width:42px;height:42px;margin:0}.post-head .ring{width:42px;height:42px}.post-head .av{font-size:16px}
-.post img.main{width:100%;border-radius:14px;margin-top:12px;display:block;background:var(--surface)}
-.post-acts{display:flex;gap:6px;margin-top:8px;align-items:center}.post-acts button{background:none;border:0;color:var(--text);padding:6px;display:grid;place-items:center}
-.post-acts button.liked{color:#ff2e63}.post-acts button.liked svg{fill:#ff2e63;stroke:#ff2e63}
-.explore-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}.explore-grid img{width:100%;aspect-ratio:1;object-fit:cover;cursor:pointer;background:var(--surface)}
 .fx-layer{position:fixed;inset:0;pointer-events:none;z-index:85;overflow:hidden}
 .fx-piece{position:absolute;top:-24px;width:10px;height:16px;border-radius:3px;animation:fxfall 2.6s ease-in forwards}
 @keyframes fxfall{to{transform:translateY(110dvh) rotate(720deg);opacity:.15}}
@@ -299,40 +293,27 @@ html[data-bubble=pill] .bub{border-radius:26px;padding:11px 17px}
 <button data-folder="all" class="on">All</button><button data-folder="unread">Unread</button><button data-folder="groups">Groups</button><button data-folder="fav">Favourites</button><button data-folder="archived">Archived</button></div>
 <div class="sec">Messages <span id="reqBtn">Requests</span></div>
 <div class="pull" id="pullHint">Pull to refresh</div><div class="scroll" id="chatList"><div class="skel"><div></div><div></div><div></div><div></div></div></div>
-<nav class="nav"><button class="on" data-nav="inbox"><span data-icon="chat"></span>Chats</button><button class="" data-nav="feed"><span data-icon="home"></span>Feed</button><button class="" data-nav="explore"><span data-icon="compass"></span>Explore</button><button class="" data-nav="people"><span data-icon="users"></span>People</button><button class="" data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
+<nav class="nav"><button class="on" data-nav="inbox"><span data-icon="chat"></span>Chats</button><button class="" data-nav="people"><span data-icon="users"></span>People</button><button class="" data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
 </section>
 <!-- NOTIFICATIONS -->
 <section class="screen" id="scr-notifications">
 <div class="hdr"><button class="iconbtn" id="notifBack" title="Back" aria-label="Back" data-icon="back"></button><h2>Notifications</h2></div>
 <div class="scroll" id="notifList"></div>
-<nav class="nav"><button class="" data-nav="inbox"><span data-icon="chat"></span>Chats</button><button class="" data-nav="feed"><span data-icon="home"></span>Feed</button><button class="" data-nav="explore"><span data-icon="compass"></span>Explore</button><button class="" data-nav="people"><span data-icon="users"></span>People</button><button class="" data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
+<nav class="nav"><button class="" data-nav="inbox"><span data-icon="chat"></span>Chats</button><button class="" data-nav="people"><span data-icon="users"></span>People</button><button class="" data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
 </section>
 <!-- PEOPLE -->
 <section class="screen" id="scr-people">
 <div class="hdr"><h2>People</h2><button class="iconbtn" id="composeBtn2" aria-label="New message" data-icon="edit"></button></div>
 <div class="search"><span data-icon="search"></span><input id="peopleSearch" placeholder="Search name or @username"></div>
 <div class="scroll" id="peopleList"></div>
-<nav class="nav"><button class="" data-nav="inbox"><span data-icon="chat"></span>Chats</button><button class="" data-nav="feed"><span data-icon="home"></span>Feed</button><button class="" data-nav="explore"><span data-icon="compass"></span>Explore</button><button class="on" data-nav="people"><span data-icon="users"></span>People</button><button class="" data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
-</section>
-<!-- FEED -->
-<section class="screen" id="scr-feed">
-<div class="hdr"><h2>Feed</h2><button class="iconbtn" id="newPostBtn" title="New post" aria-label="New post" data-icon="plus"></button></div>
-<div class="scroll" id="feedList"></div>
-<nav class="nav"><button class="" data-nav="inbox"><span data-icon="chat"></span>Chats</button><button class="on" data-nav="feed"><span data-icon="home"></span>Feed</button><button class="" data-nav="explore"><span data-icon="compass"></span>Explore</button><button class="" data-nav="people"><span data-icon="users"></span>People</button><button class="" data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
-</section>
-<!-- EXPLORE -->
-<section class="screen" id="scr-explore">
-<div class="hdr"><h2>Explore</h2></div>
-<div class="search"><span data-icon="search"></span><input id="exploreSearch" placeholder="Search people or posts"></div>
-<div class="scroll" id="exploreList"></div>
-<nav class="nav"><button class="" data-nav="inbox"><span data-icon="chat"></span>Chats</button><button class="" data-nav="feed"><span data-icon="home"></span>Feed</button><button class="on" data-nav="explore"><span data-icon="compass"></span>Explore</button><button class="" data-nav="people"><span data-icon="users"></span>People</button><button class="" data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
+<nav class="nav"><button class="" data-nav="inbox"><span data-icon="chat"></span>Chats</button><button class="on" data-nav="people"><span data-icon="users"></span>People</button><button class="" data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
 </section>
 <!-- PROFILE -->
 <section class="screen" id="scr-profile">
 <div class="hdr"><h2 id="profHdr">Profile</h2><button class="iconbtn" id="shareProfileBtn" aria-label="Share profile" title="Share profile" data-icon="share"></button></div>
 <div class="scroll"><div class="prof">
 <div class="prof-head"><div class="avwrap"><div class="ring"><div class="av" id="profAv">S</div></div></div>
-<div class="prof-stats"><div id="statPosts" style="cursor:pointer"><b id="stPosts">0</b><span>Posts</span></div><div id="statFollowers" style="cursor:pointer"><b id="stFollowers">0</b><span>Followers</span></div><div id="statFollowing" style="cursor:pointer"><b id="stFollowing">0</b><span>Following</span></div></div></div>
+<div class="prof-stats"><div id="statChats" style="cursor:pointer"><b id="stChats">0</b><span>Chats</span></div><div id="statPeople" style="cursor:pointer"><b id="stPeople">0</b><span>People</span></div><div id="statGroups" style="cursor:pointer"><b id="stGroups">0</b><span>Groups</span></div></div></div>
 <div class="prof-bio"><b id="profName"></b> <span id="profUser" style="color:var(--accent);font-weight:600"></span>
 <div id="profBio"></div><div id="profLink"></div><div id="profNote" style="color:var(--muted)"></div></div>
 <div class="prof-btns"><button class="pbtn" style="margin:0" id="editProfileBtn">Edit profile</button>
@@ -340,10 +321,8 @@ html[data-bubble=pill] .bub{border-radius:26px;padding:11px 17px}
 <div class="highlights" id="highlights"></div>
 <div class="sec" style="padding-left:2px">Settings</div>
 <div id="settingsBox"></div>
-<div class="sec" style="padding-left:2px">Your photos</div>
-<div class="photo-grid" id="photoGrid"></div>
 </div></div>
-<nav class="nav"><button class="" data-nav="inbox"><span data-icon="chat"></span>Chats</button><button class="" data-nav="feed"><span data-icon="home"></span>Feed</button><button class="" data-nav="explore"><span data-icon="compass"></span>Explore</button><button class="" data-nav="people"><span data-icon="users"></span>People</button><button class="on" data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
+<nav class="nav"><button class="" data-nav="inbox"><span data-icon="chat"></span>Chats</button><button class="" data-nav="people"><span data-icon="users"></span>People</button><button class="on" data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
 </section>
 <!-- THREAD -->
 <section class="screen" id="scr-thread">
@@ -632,13 +611,13 @@ function applyState(st){const prev=S;S=st;
    const conv=st.convs.find(c=>c.id===last.convId);
    if(conv&&(!conv.muted||(last.mentions||[]).includes(st.me.id)))new Notification(last.senderName+' · Nobi Chat',{body:last.heart?'Sent a heart':last.photo?'Sent a photo':last.voice?'Sent a voice note':(last.text||'New message').slice(0,90)})}}
  if(st.messages.length)_lastSeenMsgId=st.messages[st.messages.length-1].id;
- applyDisplayPrefs();[renderInbox,renderPeople,renderProfile,renderFeed,renderExplore,renderNotifications].forEach(fn=>{try{fn()}catch(e){console.error(e)}});
+ applyDisplayPrefs();[renderInbox,renderPeople,renderProfile,renderNotifications].forEach(fn=>{try{fn()}catch(e){console.error(e)}});
  if(curConv)try{renderThread(false)}catch(e){console.error(e)}}
 function applyDisplayPrefs(){if(!S||!S.me)return;
  const fs=S.me.fontSize||localStorage.nobiFontSize||'default';
  document.documentElement.style.setProperty('--msg-font',fs==='small'?'13.5px':fs==='large'?'17px':'15px');
  document.documentElement.dataset.bubble=S.me.bubbleStyle||localStorage.nobiBubble||'rounded'}
-const NOTIF_ICONS={like:'heart',comment:'comment',follow:'user',mention:'chat',reaction:'heart'};
+const NOTIF_ICONS={mention:'chat',reaction:'heart'};
 function renderNotifications(){if(!S)return;const btn=$('notifBtn');
  if(btn){btn.querySelectorAll('.badge').forEach(x=>x.remove());
   if(S.unreadNotifications){const b=document.createElement('span');b.className='badge';
@@ -649,15 +628,11 @@ function renderNotifications(){if(!S)return;const btn=$('notifBtn');
   <div class="mid"><div class="nm" style="white-space:normal;font-size:14.5px">${esc(n.text)}</div>
   <div class="pv">${fmtTime(n.time)}</div></div>
   <span style="color:${n.type==='like'||n.type==='reaction'?'#ff2e63':'var(--accent)'}">${icon(NOTIF_ICONS[n.type]||'bell')}</span></div>`).join('')
- :`<div class="empty"><div>${icon('bell')}</div>No notifications yet.<br>Likes, comments, follows, mentions and reactions will show here.</div>`;
+ :`<div class="empty"><div>${icon('bell')}</div>No notifications yet.<br>Mentions and reactions will show here.</div>`;
  box.querySelectorAll('[data-notif]').forEach(el=>el.onclick=()=>{const n=(S.notifications||[]).find(x=>x.id===el.dataset.notif);if(!n)return;
   if((n.type==='mention'||n.type==='reaction')&&n.convId){openConv(n.convId);
    if(n.msgId)setTimeout(()=>{const t=document.querySelector(`[data-msg="${n.msgId}"]`);
-    if(t){t.scrollIntoView({behavior:'smooth',block:'center'});t.classList.add('flash');setTimeout(()=>t.classList.remove('flash'),1600)}},500)}
-  else if((n.type==='like'||n.type==='comment')&&n.postId){show('scr-feed');
-   setTimeout(()=>{const t=document.querySelector(`[data-post="${n.postId}"]`);
-    if(t)t.scrollIntoView({block:'start'});if(n.type==='comment')commentsSheet(n.postId)},100)}
-  else if(n.type==='follow'){const u=userById(n.fromId);if(u)profilePreview(u)}})}
+    if(t){t.scrollIntoView({behavior:'smooth',block:'center'});t.classList.add('flash');setTimeout(()=>t.classList.remove('flash'),1600)}},500)}})}
 $('notifBtn').onclick=async()=>{show('scr-notifications');renderNotifications();
  if(S&&S.unreadNotifications)await api('/api/notifications-read')};
 $('notifBack').onclick=()=>show('scr-inbox');
@@ -792,7 +767,7 @@ $('inboxSearch').oninput=()=>{renderInbox();clearTimeout(_searchT);
  _searchT=setTimeout(async()=>{const j=await api('/api/search',{q});
   if($('inboxSearch').value.trim()!==q)return;
   if(!j.ok){box.innerHTML='';return}
-  const has=(j.results||[]).length||(j.people||[]).length||(j.posts||[]).length;
+  const has=(j.results||[]).length||(j.people||[]).length;
   box.innerHTML=has?'<div class="sec" style="padding-top:8px">Search results</div>'
    +(j.results||[]).map(r=>`<div class="row" data-gmsg="${r.msgId}" data-gconv="${r.convId}">
      <div class="avwrap" style="width:44px;height:44px"><div class="ring noring" style="width:44px;height:44px"><div class="av" style="font-size:15px">${initial(r.sender)}</div></div></div>
@@ -801,21 +776,16 @@ $('inboxSearch').oninput=()=>{renderInbox();clearTimeout(_searchT);
    +(j.people||[]).map(u=>`<div class="row" data-gperson="${u.id}">
      <div class="avwrap" style="width:44px;height:44px"><div class="ring ${u.active?'':'noring'}" style="width:44px;height:44px"><div class="av" style="font-size:15px">${avInner(u)}</div></div></div>
      <div class="mid"><div class="nm">${esc(u.name)}${vbadge(u)}</div><div class="pv">@${esc(u.username||'')}</div></div></div>`).join('')
-   +(j.posts||[]).map(x=>`<div class="row" data-gpost="${x.id}">
-     <div class="avwrap" style="width:44px;height:44px"><div class="ring noring" style="width:44px;height:44px"><div class="av" style="font-size:15px">${icon('image')}</div></div></div>
-     <div class="mid"><div class="nm">Post by ${esc(x.name)}</div><div class="pv">${esc(x.caption||'Photo post')}</div></div></div>`).join('')
-   :'<div class="empty" style="padding:18px">No messages, people or posts found.</div>';
+   :'<div class="empty" style="padding:18px">No messages or people found.</div>';
   box.querySelectorAll('[data-gmsg]').forEach(el=>el.onclick=()=>{openConv(el.dataset.gconv);
    setTimeout(()=>{const t=document.querySelector(`[data-msg="${el.dataset.gmsg}"]`);
     if(t){t.scrollIntoView({behavior:'smooth',block:'center'});t.classList.add('flash');setTimeout(()=>t.classList.remove('flash'),1600)}
     else toast('Older message — scroll up in this chat to find it')},500)});
   box.querySelectorAll('[data-gperson]').forEach(el=>el.onclick=()=>profilePreview(userById(el.dataset.gperson)));
-  box.querySelectorAll('[data-gpost]').forEach(el=>el.onclick=()=>{show('scr-feed');
-   setTimeout(()=>{const t=document.querySelector(`[data-post="${el.dataset.gpost}"]`);if(t)t.scrollIntoView({block:'start'})},100)});
  },350)};
-$('reqBtn').onclick=()=>{const reqs=S.convs.filter(c=>c.type==='dm'&&c.unread>0&&!(S.me.following||[]).includes(c.members.find(id=>id!==S.me.id)));
+$('reqBtn').onclick=()=>{const reqs=S.convs.filter(c=>c.type==='dm'&&c.unread>0);
  openSheet('<h3>Message requests</h3>'+(reqs.length?reqs.map(c=>`<div class="row" style="padding:9px 2px" data-req="${c.id}"><div class="mid"><div class="nm">${esc(c.name)}</div><div class="pv">${esc(c.last?c.last.text:'')} · ${c.unread} unread</div></div></div>`).join('')
- :'<div class="empty">No message requests.<br>Unread chats from people you do not follow will show here.</div>'));
+ :'<div class="empty">No message requests.<br>Unread direct chats will show here.</div>'));
  document.querySelectorAll('[data-req]').forEach(el=>el.onclick=()=>{closeSheet();openConv(el.dataset.req)})};
 function chatRowMenu(c){openSheet(`<h3>${esc(c.name)}</h3>
  <button class="act" id="crmPin">${icon('pin')}${c.pinnedChat?'Unpin':'Pin'} chat</button>
@@ -832,19 +802,17 @@ function chatRowMenu(c){openSheet(`<h3>${esc(c.name)}</h3>
  $('crmFav').onclick=()=>go({fav:!c.favourite},c.favourite?'Removed from favourites':'Added to favourites');
  $('crmArchive').onclick=()=>go({archive:!c.archived},c.archived?'Chat unarchived':'Chat archived')}
 function profilePreview(u){if(!u)return;if(u.id!==S.me.id)api('/api/profile-view',{userId:u.id});const blocked=(S.me.blocked||[]).includes(u.id);
- const chats=u.posts||0;
+ const chats=S.convs.filter(c=>c.members.includes(u.id)).length;
  const groups=S.convs.filter(c=>c.type==='group'&&c.members.includes(u.id)).length;
  openSheet(`<div style="padding:4px 0">
  <div class="prof-head"><div class="avwrap"><div class="ring ${u.active?'':'noring'}"><div class="av">${avInner(u)}</div></div>${u.active?'<div class="dot"></div>':''}</div>
- <div class="prof-stats"><div><b>${chats}</b><span>Posts</span></div><div><b>${u.followers||0}</b><span>Followers</span></div><div><b>${u.following||0}</b><span>Following</span></div></div></div>
+ <div class="prof-stats"><div><b>${chats}</b><span>Chats</span></div><div><b>${S.users.length-1}</b><span>People</span></div><div><b>${groups}</b><span>Groups</span></div></div></div>
  <div class="prof-bio"><b>${esc(u.name)}</b>${vbadge(u)} ${u.username?`<span style="color:var(--accent);font-weight:600">@${esc(u.username)}</span>`:''}
  ${u.bio?`<div>${esc(u.bio)}</div>`:''}
  ${u.link?`<div><a href="${esc(u.link)}" target="_blank" rel="noopener">${esc(u.link.replace(/^https?:\/\//,''))}</a></div>`:''}
  <div style="color:var(--muted)">${u.note?'"'+esc(u.note)+'"':u.active?'Active now':u.lastSeen?'Active '+fmtTime(u.lastSeen):''}</div></div>
- ${u.id!==S.me.id?`<div class="prof-btns"><button class="primary" style="margin:0" id="ppFollow">${u.isFollowing?'Following':'Follow'}</button><button class="pbtn" style="margin:0" id="ppMsg">Message</button>
+ ${u.id!==S.me.id?`<div class="prof-btns"><button class="pbtn" style="margin:0" id="ppMsg">Message</button>
  <button class="pbtn ${blocked?'':'red'}" style="margin:0" id="ppBlock">${blocked?'Unblock':'Block'}</button></div>`:''}</div>`);
- const pf=$('ppFollow');if(pf)pf.onclick=async()=>{const j=await api('/api/follow',{userId:u.id,follow:!u.isFollowing});
-  if(j.ok){toast(j.following?'Following '+u.name:'Unfollowed');profilePreview(userById(u.id))}};
  const b=$('ppMsg');if(b)b.onclick=()=>{closeSheet();openDM(u.id)};
  const bl=$('ppBlock');if(bl)bl.onclick=async()=>{await api('/api/block',{userId:u.id,block:!blocked});
   toast(blocked?'Unblocked':'Blocked');closeSheet()}}
@@ -862,28 +830,12 @@ function longPress(el,fn){let t=null;el.addEventListener('touchstart',()=>{t=set
 function renderPeople(){if(!S)return;const q=($('peopleSearch').value||'').toLowerCase();
  const list=S.users.filter(u=>u.id!==S.me.id&&(!q||(u.name.toLowerCase().includes(q)||(u.username||'').includes(q))))
   .sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name));
- const chans=S.channels||[];
- const chanHtml=chans.length?`<div class="sec">Broadcast channels</div>`+chans.map(ch=>`
-  <div class="row" data-channel="${ch.id}"><div class="avwrap"><div class="ring noring"><div class="av">${icon('mega')}</div></div></div>
-  <div class="mid"><div class="nm">${esc(ch.name)}</div><div class="pv">${ch.followers} follower${ch.followers===1?'':'s'} · by ${esc(ch.adminName)}${ch.desc?' · '+esc(ch.desc):''}</div></div>
-  <button class="pbtn" style="width:auto;margin:0;padding:9px 16px" data-follow="${ch.id}">${ch.following?'Following':'Follow'}</button></div>`).join(''):'';
- $('peopleList').innerHTML=chanHtml+(list.length?`<div class="sec">Active now</div>`:'')+ (list.length?list.map(u=>`
+ $('peopleList').innerHTML=(list.length?`<div class="sec">People</div>`:'')+ (list.length?list.map(u=>`
   <div class="row" data-person="${u.id}"><div class="avwrap"><div class="ring ${u.active?'':'noring'}"><div class="av">${avInner(u)}</div></div>${u.active?'<div class="dot"></div>':''}</div>
   <div class="mid"><div class="nm">${esc(u.name)}${vbadge(u)}</div><div class="pv">${u.username?'@'+esc(u.username)+' · ':''}${u.note?esc(u.note):lastSeenText(u)}</div></div>
-  <button class="pbtn" style="width:auto;margin:0;padding:9px 13px" data-follow-user="${u.id}">${u.isFollowing?'Following':'Follow'}</button><button class="pbtn" style="width:auto;margin:0;padding:9px 13px" data-msg="${u.id}">Message</button></div>`).join('')
+  <button class="pbtn" style="width:auto;margin:0;padding:9px 13px" data-msg="${u.id}">Message</button></div>`).join('')
   :`<div class="empty"><div>${icon('users')}</div>No one else is here yet.<br>Share the link with your people!</div>`);
- document.querySelectorAll('[data-follow]').forEach(b=>b.onclick=async e=>{e.stopPropagation();
-  const ch=(S.channels||[]).find(x=>x.id===b.dataset.follow);
-  const j=await api('/api/channel-follow',{convId:ch.id,follow:!ch.following});
-  if(j.ok)toast(ch.following?'Unfollowed channel':'Following channel')});
- document.querySelectorAll('[data-channel]').forEach(el=>el.onclick=async()=>{
-  const ch=(S.channels||[]).find(x=>x.id===el.dataset.channel);
-  if(!ch.following){const j=await api('/api/channel-follow',{convId:ch.id,follow:true});if(!j.ok)return}
-  openConv(ch.id)});
  document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=e=>{e.stopPropagation();openDM(b.dataset.msg)});
- document.querySelectorAll('#peopleList [data-follow-user]').forEach(b=>b.onclick=async e=>{e.stopPropagation();
-  const u=userById(b.dataset.followUser);const j=await api('/api/follow',{userId:b.dataset.followUser,follow:!(u&&u.isFollowing)});
-  if(j.ok)toast(j.following?'Following':'Unfollowed')});
  document.querySelectorAll('[data-person]').forEach(el=>el.onclick=()=>openDM(el.dataset.person));
 }
 $('peopleSearch').oninput=renderPeople;
@@ -893,80 +845,6 @@ document.addEventListener('touchstart',e=>{const av=e.target.closest('.avwrap');
  const uid=row?row.dataset.person:note?note.dataset.noteUser:null;if(!uid)return;
  window._avT=setTimeout(()=>{window._avLong=true;profilePreview(userById(uid))},520)},{passive:true});
 document.addEventListener('touchend',()=>clearTimeout(window._avT));
-/* ---------- Feed / Explore ---------- */
-function postHtml(x){const mine=x.userId===S.me.id;const author=userById(x.userId);
- return `<article class="post" data-post="${x.id}">
- <div class="post-head"><div class="avwrap"><div class="ring ${author&&author.active?'':'noring'}"><div class="av">${avInner(author||{name:x.name,avatar:x.avatar})}</div></div></div>
- <div style="flex:1;min-width:0"><b>${esc(x.name)}</b>${vbadge(x)}<div style="color:var(--muted);font-size:12.5px">@${esc(x.username||'')} · ${fmtTime(x.time)}</div></div>
- ${mine?`<button class="iconbtn" data-post-del="${x.id}" title="Delete post" aria-label="Delete post">${icon('trash')}</button>`
-  :`<button class="pbtn" style="width:auto;margin:0;padding:8px 15px" data-follow-user="${x.userId}">${author&&author.isFollowing?'Following':'Follow'}</button>`}</div>
- ${x.photo?`<img class="main" src="${x.photo}" alt="Post photo">`:''}
- <div class="post-acts"><button class="${x.liked?'liked':''}" data-post-like="${x.id}" aria-label="Like">${icon('heart')}</button>
- <button data-post-comments="${x.id}" aria-label="Comments">${icon('comment')}</button>
- <button data-post-share="${x.id}" aria-label="Share post">${icon('send')}</button></div>
- <div style="font-size:14px"><b>${x.likes} like${x.likes===1?'':'s'}</b></div>
- ${x.caption?`<div style="font-size:14.5px;margin-top:5px;line-height:1.45"><b>${esc(x.username||x.name)}</b> ${esc(x.caption)}</div>`:''}
- <button style="background:none;border:0;color:var(--muted);padding:5px 0;font-size:13.5px" data-post-comments="${x.id}">${x.comments.length?'View all '+x.comments.length+' comment'+(x.comments.length===1?'':'s'):'Add a comment'}</button>
- </article>`}
-function bindPosts(root){root.querySelectorAll('[data-post-like]').forEach(b=>b.onclick=()=>api('/api/post-like',{postId:b.dataset.postLike}));
- root.querySelectorAll('[data-post-del]').forEach(b=>b.onclick=async()=>{await api('/api/post-delete',{postId:b.dataset.postDel});toast('Post deleted')});
- root.querySelectorAll('[data-follow-user]').forEach(b=>b.onclick=async()=>{const u=userById(b.dataset.followUser);
-  const j=await api('/api/follow',{userId:b.dataset.followUser,follow:!(u&&u.isFollowing)});
-  if(j.ok)toast(j.following?'Following':'Unfollowed')});
- root.querySelectorAll('[data-post-share]').forEach(b=>b.onclick=()=>{const x=(S.posts||[]).find(p=>p.id===b.dataset.postShare);
-  const list=S.convs.filter(c=>!c.archived);
-  openSheet('<h3>Share post to</h3>'+list.map(c=>`<div class="row" style="padding:9px 2px" data-share-conv="${c.id}"><div class="mid"><div class="nm">${esc(c.name)}</div></div></div>`).join(''));
-  document.querySelectorAll('[data-share-conv]').forEach(el=>el.onclick=async()=>{closeSheet();
-   await api('/api/send',{convId:el.dataset.shareConv,photo:x.photo||null,text:(x.caption?'Post by @'+x.username+': '+x.caption:'Post by @'+x.username)});
-   toast('Post shared')})});
- root.querySelectorAll('[data-post-comments]').forEach(b=>b.onclick=()=>commentsSheet(b.dataset.postComments))}
-function commentsSheet(postId){const draw=()=>{const x=(S.posts||[]).find(p=>p.id===postId);if(!x){closeSheet();return}
-  openSheet('<h3>Comments</h3>'+(x.comments.length?x.comments.map(cm=>`<div style="padding:8px 0;border-top:1px solid var(--border);font-size:14.5px"><b>${esc(cm.username||cm.name)}</b> ${esc(cm.text)}<div style="color:var(--muted2);font-size:11.5px;margin-top:2px">${fmtTime(cm.time)}</div></div>`).join('')
-   :'<div class="empty" style="padding:22px">No comments yet. Be the first.</div>')
-  +'<div style="display:flex;gap:8px;margin-top:12px"><input type="text" id="commentInput" placeholder="Add a comment" maxlength="500" style="flex:1;margin:0"><button class="primary" style="width:auto;margin:0;padding:0 20px" id="commentGo">Post</button></div>');
-  $('commentGo').onclick=async()=>{const t=$('commentInput').value.trim();if(!t)return;
-   const j=await api('/api/post-comment',{postId,text:t});if(j.ok)draw();else toast(j.error||'Failed')};
-  $('commentInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('commentGo').click()})};draw()}
-function renderFeed(){if(!S)return;const posts=S.posts||[];
- $('feedList').innerHTML=posts.length?posts.map(postHtml).join('')
-  :`<div class="empty"><div>${icon('image')}</div>No posts yet.<br>Tap + to share your first photo post.</div>`;
- bindPosts($('feedList'))}
-function renderExplore(){if(!S)return;const q=($('exploreSearch').value||'').toLowerCase();
- const users=S.users.filter(u=>u.id!==S.me.id&&(!q||u.name.toLowerCase().includes(q)||(u.username||'').includes(q)||(u.bio||'').toLowerCase().includes(q)));
- const posts=(S.posts||[]).filter(x=>!q||x.caption.toLowerCase().includes(q)||x.name.toLowerCase().includes(q)||(x.username||'').includes(q));
- const photoPosts=posts.filter(x=>x.photo);
- $('exploreList').innerHTML=(users.length?'<div class="sec">People</div>'+users.map(u=>`
-  <div class="row" data-explore-user="${u.id}"><div class="avwrap"><div class="ring ${u.active?'':'noring'}"><div class="av">${avInner(u)}</div></div>${u.active?'<div class="dot"></div>':''}</div>
-  <div class="mid"><div class="nm">${esc(u.name)}${vbadge(u)}</div><div class="pv">@${esc(u.username||'')} · ${u.followers||0} followers${u.bio?' · '+esc(u.bio):''}</div></div>
-  <button class="pbtn" style="width:auto;margin:0;padding:9px 16px" data-follow-user="${u.id}">${u.isFollowing?'Following':'Follow'}</button></div>`).join(''):'')
-  +(photoPosts.length?'<div class="sec">Posts</div><div class="explore-grid">'+photoPosts.map(x=>`<img src="${x.photo}" data-explore-post="${x.id}" alt="Post by ${esc(x.name)}">`).join('')+'</div>':'')
-  +(posts.filter(x=>!x.photo).length?posts.filter(x=>!x.photo).map(postHtml).join(''):'')
-  +(!users.length&&!posts.length?`<div class="empty"><div>${icon('compass')}</div>Nothing found for "${esc(q)}".</div>`:'');
- bindPosts($('exploreList'));
- document.querySelectorAll('[data-explore-user]').forEach(el=>el.onclick=e=>{if(e.target.closest('[data-follow-user]'))return;profilePreview(userById(el.dataset.exploreUser))});
- document.querySelectorAll('[data-explore-post]').forEach(img=>img.onclick=()=>{show('scr-feed');
-  setTimeout(()=>{const el=document.querySelector(`[data-post="${img.dataset.explorePost}"]`);
-   if(el)el.scrollIntoView({block:'start'})},80)})}
-$('exploreSearch').oninput=renderExplore;
-$('newPostBtn').onclick=()=>{let photoData=null;
- openSheet(`<h3>New post</h3><div id="postPrev" style="display:none;margin-bottom:12px"><img id="postPrevImg" style="width:100%;border-radius:14px" alt="Post preview"></div>
- <button class="pbtn" id="postPhotoBtn">${'Choose photo'}</button>
- <input type="file" id="postFile" accept="image/*" hidden>
- <label class="ep-label" for="postCaption">Caption</label>
- <textarea id="postCaption" maxlength="500" rows="3" placeholder="Write a caption"></textarea>
- <button class="primary" style="max-width:none" id="postGo">Share post</button>`);
- $('postPhotoBtn').onclick=()=>$('postFile').click();
- $('postFile').onchange=()=>{const f=$('postFile').files[0];if(!f)return;const img=new Image();const url=URL.createObjectURL(f);
-  img.onload=()=>{const max=900,sc=Math.min(1,max/Math.max(img.width,img.height));
-   const cv=document.createElement('canvas');cv.width=Math.round(img.width*sc);cv.height=Math.round(img.height*sc);
-   cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(url);
-   photoData=cv.toDataURL('image/jpeg',0.82);$('postPrevImg').src=photoData;$('postPrev').style.display='block'};
-  img.src=url};
- $('postGo').onclick=async()=>{const caption=$('postCaption').value.trim();
-  if(!caption&&!photoData){toast('Add a photo or caption');return}
-  const j=await api('/api/post-create',{caption,photo:photoData});
-  if(j.ok){closeSheet();toast('Post shared')}else toast(j.error||'Post failed')}};
-/* ---------- Profile ---------- */
 function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.style.setProperty('--accent',S.me.accent);
  $('profHdr').textContent=S.me.username?'@'+S.me.username:'Profile';
  $('profAv').innerHTML=avInner(S.me); $('profName').innerHTML=esc(S.me.name)+vbadge(S.me);
@@ -976,16 +854,13 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
   $('addBioBtn').onclick=editProfile}
  $('profLink').innerHTML=S.me.link?`<a href="${esc(S.me.link)}" target="_blank" rel="noopener">${esc(S.me.link.replace(/^https?:\/\//,''))}</a>`:'';
  $('profNote').textContent=S.me.note?'"'+S.me.note+'"':'';
- $('stPosts').textContent=S.me.posts||0;$('stFollowers').textContent=S.me.followers||0;$('stFollowing').textContent=S.me.followingCount??(S.me.following||[]).length;
+ $('stChats').textContent=S.convs.length;$('stPeople').textContent=S.users.length-1;$('stGroups').textContent=S.convs.filter(c=>c.type==='group').length;
  const hl=[{label:'Note',note:S.me.note||'Share a note',me:true}]
   .concat(S.users.filter(u=>u.id!==S.me.id&&u.note).map(u=>({label:u.name,note:u.note,user:u})));
- if((S.myPhotos||[]).length)hl.push({label:'Photos',photos:true});
  if(hl.length===1)hl.push({label:'New',isNew:true});
- $('highlights').innerHTML=hl.map((h,i)=>`<div class="hl" data-hl="${i}"><div class="ring ${h.me&&!S.me.note?'noring':''}"><div class="av">${h.isNew?icon('plus'):h.photos?`<img src="${S.myPhotos[0].photo}" alt="">`:h.me?avInner(S.me):avInner(h.user)}</div></div><small>${esc(h.label)}</small></div>`).join('');
+ $('highlights').innerHTML=hl.map((h,i)=>`<div class="hl" data-hl="${i}"><div class="ring ${h.me&&!S.me.note?'noring':''}"><div class="av">${h.isNew?icon('plus'):h.me?avInner(S.me):avInner(h.user)}</div></div><small>${esc(h.label)}</small></div>`).join('');
  $('highlights').querySelectorAll('[data-hl]').forEach(el=>el.onclick=()=>{const h=hl[+el.dataset.hl];
   if(h.me||h.isNew)shareNote();
-  else if(h.photos)openSheet('<h3>Your photos</h3><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:2px">'
-   +S.myPhotos.map(x=>`<img src="${x.photo}" style="width:100%;aspect-ratio:1;object-fit:cover" alt="Your photo">`).join('')+'</div>');
   else{openSheet(`<div style="text-align:center;padding:10px 0"><div class="avwrap" style="width:76px;height:76px"><div class="ring" style="width:76px;height:76px"><div class="av">${avInner(h.user)}</div></div></div><h3 style="margin:12px 0 4px">${esc(h.user.name)}</h3><p style="color:var(--muted)">"${esc(h.note)}"</p><button class="primary" style="max-width:none" id="hlMsg">Message</button></div>`);
   $('hlMsg').onclick=()=>{closeSheet();openDM(h.user.id)}}});
  const priv=S.me.privacy||{online:true,seen:true};
@@ -1000,11 +875,9 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
  <div class="set-row" id="wallpaperRow" style="cursor:pointer"><span>${icon('image')}</span><div class="mid">Default wallpaper<small>For chats without a theme</small></div><span style="color:var(--muted2)">${esc(S.me.wallpaper||'Default')}</span></div>
  <div class="set-row"><span>${icon('chat')}</span><div class="mid">Language<small>English</small></div></div>
  <div class="set-row"><span>${icon('lock')}</span><div class="mid">Who can DM me<small>${priv.dm==='nobody'?'Nobody new':'Everyone'}</small></div><button class="switch ${priv.dm!=='nobody'?'on':''}" id="setDm" aria-label="Toggle who can DM"></button></div>
- <div class="set-row"><span>${icon('check')}</span><div class="mid">Verified badge<small>Show a blue tick on your profile</small></div><button class="switch ${S.me.verified?'on':''}" id="setVerified" aria-label="Toggle verified badge"></button></div>
  <div class="set-row" id="closeFriendsRow" style="cursor:pointer"><span>${icon('users')}</span><div class="mid">Close friends<small>${(S.closeFriends||[]).length} people · green-ring stories</small></div></div>
  <div class="set-row" id="visitorsRow" style="cursor:pointer"><span>${icon('eyeoff')}</span><div class="mid">Profile visitors<small>${(S.profileVisitors||[]).length} recent</small></div></div>
  <div class="set-row" id="reminderRow" style="cursor:pointer"><span>${icon('clock')}</span><div class="mid">Set a reminder<small>Remind yourself later</small></div></div>
- <div class="set-row" id="channelRow" style="cursor:pointer"><span>${icon('mega')}</span><div class="mid">Create broadcast channel<small>Post for your followers</small></div></div>
  <div class="set-row" id="blockedRow" style="cursor:pointer"><span>${icon('ban')}</span><div class="mid">Blocked<small>${(S.me.blocked||[]).length} blocked</small></div><span style="color:var(--muted2)">${icon('back')}</span></div>
  <div class="set-row" id="starredRow" style="cursor:pointer"><span>${icon('star')}</span><div class="mid">Starred messages<small>${(S.starred||[]).length} starred</small></div></div>
  <div class="set-row" id="savedRow" style="cursor:pointer"><span>${icon('bookmark')}</span><div class="mid">Saved messages<small>Message yourself</small></div></div>
@@ -1023,12 +896,10 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
   renderProfile()};
  $('setOnline').onclick=async()=>{await api('/api/privacy',{online:priv.online===false});toast('Privacy updated')};
  $('setSeen').onclick=async()=>{await api('/api/privacy',{seen:priv.seen===false});toast('Privacy updated')};
- $('setVerified').onclick=async()=>{await api('/api/prefs',{verified:!S.me.verified});toast(S.me.verified?'Verified badge on':'Verified badge off')};
  $('blockedRow').onclick=showBlocked;
  $('closeFriendsRow').onclick=closeFriendsSheet;
  $('visitorsRow').onclick=visitorsSheet;
  $('reminderRow').onclick=reminderSheet;
- $('channelRow').onclick=createChannelSheet;
  $('setDm').onclick=async()=>{await api('/api/privacy',{dm:priv.dm==='nobody'?'everyone':'nobody'});toast('Privacy updated')};
  $('accentRow').onclick=()=>{const colors=['#0095f6','#d62976','#7c3aed','#00a884','#fa7e1e','#e1306c','#2ee66b','#111111'];
   openSheet('<h3>Accent colour</h3><div style="display:flex;gap:12px;flex-wrap:wrap;padding:6px 0">'
@@ -1046,9 +917,9 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
    await api('/api/prefs',{wallpaper:el.dataset.wall});closeSheet();toast('Default wallpaper set')})};
  const peopleList=(title,list)=>{openSheet('<h3>'+title+'</h3>'+(list.length?list.map(u=>`<div class="row" style="padding:9px 2px" data-pl="${u.id}"><div class="avwrap" style="width:46px;height:46px"><div class="ring ${u.active?'':'noring'}" style="width:46px;height:46px"><div class="av">${avInner(u)}</div></div></div><div class="mid"><div class="nm">${esc(u.name)}${vbadge(u)}</div><div class="pv">@${esc(u.username||'')}</div></div></div>`).join(''):'<div class="empty">No one yet</div>'));
   document.querySelectorAll('[data-pl]').forEach(el=>el.onclick=()=>profilePreview(userById(el.dataset.pl)))};
- $('statPosts').onclick=()=>show('scr-feed');
- $('statFollowers').onclick=()=>peopleList('Followers',S.users.filter(u=>(u.id!==S.me.id)&&false).concat((S.followersList||[]).map(id=>userById(id)).filter(Boolean)));
- $('statFollowing').onclick=()=>peopleList('Following',(S.me.following||[]).map(id=>userById(id)).filter(Boolean));
+ $('statChats').onclick=()=>show('scr-inbox');
+ $('statPeople').onclick=()=>show('scr-people');
+ $('statGroups').onclick=()=>{show('scr-inbox');const b=document.querySelector('[data-folder="groups"]');if(b)b.click()};
  $('logoutRow').onclick=doLogout;
  $('savedRow').onclick=()=>{const c=S.convs.find(x=>x.type==='saved');if(c)openConv(c.id)};
  $('exportRow').onclick=()=>exportChats(null);
@@ -1074,7 +945,7 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=j.filename;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Your data downloaded')};
  $('deleteAccountRow').onclick=()=>{openSheet(`<h3 style="color:#ff5c5c">Delete account?</h3>
-  <p style="color:var(--muted);font-size:14px;line-height:1.55">This permanently deletes your account, messages, posts, stories and notifications. This cannot be undone. Download your data first if you want a copy.</p>
+  <p style="color:var(--muted);font-size:14px;line-height:1.55">This permanently deletes your account, messages, stories and notifications. This cannot be undone. Download your data first if you want a copy.</p>
   <input type="password" id="delPass" placeholder="Enter your password" autocomplete="current-password" style="width:100%;background:var(--surface);border:1px solid var(--border2);color:var(--text);border-radius:11px;padding:13px 14px;font-size:15px;outline:none;margin-bottom:10px">
   <div class="err" id="delErr"></div>
   <button class="primary" style="max-width:none;background:#ff3b30" id="delGo">Delete my account forever</button>
@@ -1097,11 +968,6 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
   document.querySelectorAll('[data-star-jump]').forEach(el=>el.onclick=()=>{closeSheet();openConv(el.dataset.starConv);
    setTimeout(()=>{const t=document.querySelector(`[data-msg="${el.dataset.starJump}"]`);
     if(t){t.scrollIntoView({behavior:'smooth',block:'center'});t.classList.add('flash');setTimeout(()=>t.classList.remove('flash'),1600)}},450)})};
- const photos=S.myPhotos||[];
- $('photoGrid').innerHTML=photos.length?photos.map(x=>`<img src="${x.photo}" data-photo="${x.id}" alt="Your photo">`).join('')
-  :'<div class="empty" style="grid-column:1/-1;padding:26px">No photos sent yet.</div>';
- $('photoGrid').querySelectorAll('[data-photo]').forEach(img=>img.onclick=()=>{
-  openSheet(`<img src="${img.src}" style="width:100%;border-radius:14px" alt="Photo">`)});
 }
 $('storySend').onclick=async()=>{const st=storyList[storyIdx];const text=$('storyReply').value.trim();
  if(!st||!text)return;
@@ -1143,19 +1009,10 @@ function reminderSheet(){const saved=S.convs.find(c=>c.type==='saved');if(!saved
  $('remGo').onclick=async()=>{const text=$('remText').value.trim();if(!text){toast('Write your reminder');return}
   const j=await api('/api/schedule',{convId:saved.id,text:'Reminder: '+text,at:Date.now()+sec*1000});
   if(j.ok){closeSheet();toast('Reminder set')}else toast(j.error||'Failed')}};
-function createChannelSheet(){openSheet(`<h3>Create broadcast channel</h3>
- <p style="color:var(--muted);font-size:13.5px;line-height:1.5">Only you can post. Followers can read and react.</p>
- <input type="text" id="chName" placeholder="Channel name" maxlength="40">
- <input type="text" id="chDesc" placeholder="About this channel (optional)" maxlength="120">
- <button class="primary" style="max-width:none" id="chGo">Create channel</button>`);
- $('chGo').onclick=async()=>{const name=$('chName').value.trim();if(!name){toast('Enter a channel name');return}
-  const j=await api('/api/channel-create',{name,desc:$('chDesc').value.trim()});
-  if(j.ok){closeSheet();openConv(j.convId);toast('Channel created')}else toast(j.error||'Failed')}};
 
 /* ---------- New message ---------- */
 function newMessage(){const others=S.users.filter(u=>u.id!==S.me.id);const sel=new Set();
  openSheet(`<h3>New message</h3>
- <button class="act" id="nmChannel">${icon('mega')}Create broadcast channel</button>
  <button class="act" id="nmInvite">${icon('link')}Join with invite link</button>
  <input type="text" id="nmSearch" placeholder="Search people" style="margin-top:10px">
  <div id="nmList"></div><div id="nmGroup" style="display:none;margin-top:12px">
@@ -1170,7 +1027,6 @@ function newMessage(){const others=S.users.filter(u=>u.id!==S.me.id);const sel=n
   document.querySelectorAll('[data-nm]').forEach(el=>el.onclick=()=>{const id=el.dataset.nm;sel.has(id)?sel.delete(id):sel.add(id);
    $('nmGroup').style.display=sel.size>1?'block':'none';$('nmGo').textContent=sel.size>1?'Create group':'Chat';draw()})};
  draw();$('nmSearch').oninput=draw;
- $('nmChannel').onclick=createChannelSheet;
  $('nmInvite').onclick=()=>{openSheet(`<h3>Join with invite link</h3>
   <input type="text" id="joinCode" placeholder="Paste invite link or code">
   <button class="primary" style="max-width:none" id="joinGo">Join</button>`);
