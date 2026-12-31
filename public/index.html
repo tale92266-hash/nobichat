@@ -320,6 +320,24 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .btn-spin{display:inline-block;width:16px;height:16px;border-radius:50%;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;animation:spin .7s linear infinite;vertical-align:-3px;margin-right:8px}
 .load-row{display:flex;align-items:center;justify-content:center;gap:11px;padding:26px;color:var(--muted);font-size:14px}
 .qr-code{font-size:30px;font-weight:800;letter-spacing:6px;text-align:center;margin:10px 0}
+/* Dusre user ki profile page */
+.up-actions{display:flex;gap:8px;margin-top:16px}
+.up-actions button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;background:var(--surface);color:var(--text);border:0;border-radius:11px;padding:13px 6px;font-size:14.5px;font-weight:700;cursor:pointer}
+.up-actions button svg.ic{width:19px;height:19px}
+.up-actions button.primary-act{background:var(--accent);color:#fff}
+.up-actions button:disabled{opacity:.45;cursor:default}
+.up-note{display:inline-block;background:var(--surface);border:1px solid var(--border2);border-radius:14px;padding:8px 14px;font-size:13.5px;margin-top:12px;max-width:100%}
+.up-status{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13.5px;color:var(--muted)}
+.up-status .livedot{width:9px;height:9px;border-radius:50%;background:#2ee66b;flex:none}
+.up-status .offdot{width:9px;height:9px;border-radius:50%;background:var(--muted2);flex:none}
+.up-blocked{margin-top:14px;background:#ff3b3018;border:1px solid #ff3b3055;color:#ff5c5c;border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.5;text-align:left}
+.up-photos{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin:4px -20px 0}
+.up-photos img{width:100%;aspect-ratio:1;object-fit:cover;display:block;cursor:pointer;background:var(--surface)}
+.up-photos img.spoilered{filter:blur(14px)}
+.sname{cursor:pointer}
+.mrow .mav{cursor:pointer;overflow:hidden}
+.mrow .mav img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.thdr .avwrap{cursor:pointer}
 </style></head><body><div id="app">
 <!-- AUTH -->
 <section class="screen on" id="scr-join"><div id="join" style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;width:100%">
@@ -383,6 +401,11 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 </div></div>
 <nav class="nav"><button class="" data-nav="inbox"><span data-icon="chat"></span>Chats</button><button class="" data-nav="people"><span data-icon="users"></span>People</button><button class="" data-nav="calls"><span data-icon="phone"></span>Calls</button><button class="on" data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
 </section>
+<!-- USER PROFILE (dusra user) -->
+<section class="screen" id="scr-userprofile">
+<div class="hdr"><button class="iconbtn" id="upBack" title="Back" aria-label="Back" data-icon="back"></button><h2 id="upHdr">Profile</h2><button class="iconbtn" id="upShare" aria-label="Share profile" title="Share profile" data-icon="share"></button></div>
+<div class="scroll" id="upScroll"><div class="prof" id="upBody"></div></div>
+</section>
 <!-- SETTINGS -->
 <section class="screen" id="scr-settings">
 <div class="hdr"><button class="iconbtn" id="settingsBack" title="Back" aria-label="Back" data-icon="back"></button><h2>Settings</h2></div>
@@ -395,7 +418,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <!-- THREAD -->
 <section class="screen" id="scr-thread">
 <div class="thdr"><button class="iconbtn" id="backBtn" title="Back" aria-label="Back" data-icon="back"></button>
-<div class="avwrap"><div class="ring" id="thRing"><div class="av" id="thAv">N</div></div><div class="dot" id="thDot" style="display:none"></div></div>
+<div class="avwrap" id="thAvWrap" title="View profile"><div class="ring" id="thRing"><div class="av" id="thAv">N</div></div><div class="dot" id="thDot" style="display:none"></div></div>
 <div class="who" id="thWho"><b id="thName">Chat</b><small id="thStatus"></small></div>
 <button class="iconbtn" id="threadExportBtn" title="Export chat" aria-label="Export chat" data-icon="share"></button>
 <button class="iconbtn" id="threadSearchBtn" title="Search in chat" aria-label="Search in chat" data-icon="search"></button>
@@ -855,7 +878,7 @@ function applyState(st){const prev=S;S=st;
    const conv=st.convs.find(c=>c.id===last.convId);
    if(conv&&(!conv.muted||(last.mentions||[]).includes(st.me.id))){playNotifSound();new Notification(last.senderName+' · Nobi Chat',{body:last.heart?'Sent a heart':last.photo?'Sent a photo':last.voice?'Sent a voice note':(last.text||'New message').slice(0,90)})}}}
  if(st.messages.length)_lastSeenMsgId=st.messages[st.messages.length-1].id;
- applyDisplayPrefs();[renderInbox,renderPeople,renderProfile,renderNotifications,renderCalls].forEach(fn=>{try{fn()}catch(e){console.error(e)}});
+ applyDisplayPrefs();[renderInbox,renderPeople,renderProfile,renderNotifications,renderCalls,renderUserProfile].forEach(fn=>{try{fn()}catch(e){console.error(e)}});
  if(curConv)try{renderThread(false)}catch(e){console.error(e)}renderQueueBar();flushOfflineQueue();maybeAutoBackup()}
 function applyDisplayPrefs(){if(!S||!S.me)return;
  const fs=S.me.fontSize||localStorage.nobiFontSize||'default';
@@ -1184,23 +1207,91 @@ function reportSheet(userId,msgId){const u=userById(userId);if(!u)return;
  document.querySelectorAll('[data-report-reason]').forEach(b=>b.onclick=async()=>{
   const j=await api('/api/report',{userId,msgId:msgId||null,reason:b.dataset.reportReason,block});
   closeSheet();toast(j.ok?('Report sent'+(j.blocked?' and person blocked':'')):(j.error||'Report failed'))})}
-function profilePreview(u){if(!u)return;if(u.id!==S.me.id)api('/api/profile-view',{userId:u.id});const blocked=(S.me.blocked||[]).includes(u.id);
- const chats=S.convs.filter(c=>c.members.includes(u.id)).length;
- const groups=S.convs.filter(c=>c.type==='group'&&c.members.includes(u.id)).length;
- openSheet(`<div style="padding:4px 0">
- <div class="prof-head"><div class="avwrap"><div class="ring ${u.active?'':'noring'}"><div class="av">${avInner(u)}</div></div>${u.active?'<div class="dot"></div>':''}</div>
- <div class="prof-stats"><div><b>${chats}</b><span>Chats</span></div><div><b>${S.users.length-1}</b><span>People</span></div><div><b>${groups}</b><span>Groups</span></div></div></div>
+/* ---------- Dusre user ki profile page ---------- */
+let profileUserId=null,profileReturn='scr-people',profileReturnConv=null;
+function dmConvWith(uid){return S?S.convs.find(c=>c.type==='dm'&&c.members.includes(uid)):null}
+function sharedPhotosWith(uid){const dm=dmConvWith(uid);if(!dm||!S)return[];
+ return S.messages.filter(m=>m.convId===dm.id&&!m.deleted&&!m.unsent&&!m.viewOnce&&(m.photo||(m.photos&&m.photos.length)))
+  .slice().reverse().flatMap(m=>(m.photos&&m.photos.length?m.photos:[m.photo]).map((photo,k)=>({id:m.id+'-'+k,photo,spoiler:!!m.spoiler,time:m.time,senderId:m.senderId}))).slice(0,60)}
+function openUserProfile(uid){const u=typeof uid==='string'?userById(uid):uid;if(!u||!S)return;
+ if(u.id===S.me.id){closeSheet();show('scr-profile');return}
+ const cur=document.querySelector('.screen.on');
+ if(cur&&cur.id!=='scr-userprofile'){profileReturn=cur.id;profileReturnConv=curConv}
+ profileUserId=u.id;closeSheet();
+ api('/api/profile-view',{userId:u.id});
+ renderUserProfile();show('scr-userprofile');
+ const sc=$('upScroll');if(sc)sc.scrollTop=0}
+function profilePreview(u){openUserProfile(u)}
+async function callUser(uid,video){const u=userById(uid);if(!u)return;
+ if((S.me.blocked||[]).includes(uid)){toast('You blocked '+u.name+' — unblock to call');return}
+ const j=await api('/api/dm',{userId:uid});
+ if(!j.ok){toast(j.error||'Call failed');return}
+ curConv=j.convId;show('scr-thread');renderThread(true);startCall(video)}
+function renderUserProfile(){const box=$('upBody');if(!box||!S||!profileUserId)return;
+ const u=userById(profileUserId);if(!u){box.innerHTML='<div class="empty">This person is no longer here.</div>';return}
+ const sc=$('upScroll');const keepScroll=sc?sc.scrollTop:0;
+ const blocked=(S.me.blocked||[]).includes(u.id);
+ const dm=dmConvWith(u.id);const muted=!!(dm&&dm.muted);
+ const commonGroups=S.convs.filter(c=>c.type==='group'&&c.members.includes(u.id));
+ const photos=sharedPhotosWith(u.id);
+ const hasStory=(S.stories||[]).some(st=>st.userId===u.id&&st.userId!==S.me.id);
+ $('upHdr').textContent=u.username?'@'+u.username:u.name;
+ box.innerHTML=`
+ <div class="prof-head"><div class="avwrap" id="upAv" ${hasStory?'style="cursor:pointer" title="View story"':''}><div class="ring ${hasStory?'':u.active?'':'noring'}"><div class="av">${avInner(u)}</div></div>${u.active?'<div class="dot"></div>':''}</div>
+ <div class="prof-stats"><div id="upStatPhotos" style="cursor:pointer"><b>${photos.length}</b><span>Photos</span></div><div><b>${commonGroups.length}</b><span>Groups</span></div><div><b>${S.convs.filter(c=>c.members.includes(u.id)).length}</b><span>Chats</span></div></div></div>
+ ${u.note?`<div style="text-align:left"><span class="up-note">"${esc(u.note)}"</span></div>`:''}
  <div class="prof-bio"><b>${esc(u.name)}</b>${vbadge(u)} ${u.username?`<span style="color:var(--accent);font-weight:600">@${esc(u.username)}</span>`:''}
  ${u.bio?`<div>${esc(u.bio)}</div>`:''}
- ${u.link?`<div><a href="${esc(u.link)}" target="_blank" rel="noopener">${esc(u.link.replace(/^https?:\/\//,''))}</a></div>`:''}
- <div style="color:var(--muted)">${u.note?'"'+esc(u.note)+'"':u.active?'Active now':u.lastSeen?'Active '+fmtTime(u.lastSeen):''}</div></div>
- ${u.id!==S.me.id?`<div class="prof-btns"><button class="pbtn" style="margin:0" id="ppMsg">Message</button>
- <button class="pbtn ${blocked?'':'red'}" style="margin:0" id="ppBlock">${blocked?'Unblock':'Block'}</button></div>
- <button class="pbtn red" id="ppReport">Report</button>`:''}</div>`);
- const b=$('ppMsg');if(b)b.onclick=()=>{closeSheet();openDM(u.id)};
- const bl=$('ppBlock');if(bl)bl.onclick=async()=>{await api('/api/block',{userId:u.id,block:!blocked});
-  toast(blocked?'Unblocked':'Blocked');closeSheet()};
- const rp=$('ppReport');if(rp)rp.onclick=()=>reportSheet(u.id,null)}
+ ${u.link?`<div><a href="${esc(u.link)}" data-safe-link="${esc(u.link)}" target="_blank" rel="noopener">${esc(u.link.replace(/^https?:\/\//,''))}</a></div>`:''}
+ <div class="up-status"><span class="${u.active?'livedot':'offdot'}"></span><span>${u.active?'Active now':esc(lastSeenText(u)||'Offline')}</span></div></div>
+ ${blocked?`<div class="up-blocked">You blocked ${esc(u.name)}. They cannot message you, and you cannot message or call them until you unblock.</div>`:''}
+ <div class="up-actions">
+  <button class="primary-act" id="upMsg" ${blocked?'disabled':''}>${icon('chat')}Message</button>
+  <button id="upVoice" ${blocked?'disabled':''} aria-label="Voice call">${icon('phone')}Voice</button>
+  <button id="upVideo" ${blocked?'disabled':''} aria-label="Video call">${icon('video')}Video</button></div>
+ <div style="margin-top:14px">
+  <div class="set-row"><span>${icon('bell')}</span><div class="mid">Mute notifications<small>${muted?'You will not be alerted for this chat':'Alerts for new messages from '+esc(u.name)}</small></div><button class="switch ${muted?'on':''}" id="upMute" aria-label="Mute notifications"></button></div>
+  ${dm?`<div class="set-row" id="upChatOptions" style="cursor:pointer"><span>${icon('gear')}</span><div class="mid">Chat options<small>Theme, vanish mode, media, disappearing messages</small></div><span style="color:var(--muted2)">${icon('chev')}</span></div>`:''}
+  <div class="set-row" id="upBlock" style="cursor:pointer;color:#ff5c5c"><span>${icon('ban')}</span><div class="mid">${blocked?'Unblock':'Block'} ${esc(u.name)}<small>${blocked?'They will be able to message you again':'They will not be able to message you'}</small></div></div>
+  <div class="set-row" id="upReport" style="cursor:pointer;color:#ff5c5c"><span>${icon('shield')}</span><div class="mid">Report ${esc(u.name)}<small>Spam, harassment, scam and more</small></div></div>
+ </div>
+ ${commonGroups.length?`<div class="sec" style="padding-left:2px">Groups in common</div>`+commonGroups.map(c=>`
+  <div class="row" style="padding:9px 2px" data-up-group="${c.id}"><div class="avwrap" style="width:44px;height:44px"><div class="ring noring" style="width:44px;height:44px"><div class="av" style="font-size:15px">${c.photo?`<img src="${c.photo}" alt="">`:icon('users')}</div></div></div>
+  <div class="mid"><div class="nm">${esc(c.name)}</div><div class="pv">${c.members.length} members</div></div></div>`).join(''):''}
+ <div class="sec" style="padding-left:2px" id="upPhotosHead">Shared photos</div>
+ ${photos.length?`<div class="up-photos">${photos.map((x,k)=>`<img src="${x.photo}" class="${x.spoiler?'spoilered':''}" data-up-photo="${k}" alt="Shared photo" loading="lazy">`).join('')}</div>`
+  :`<div class="empty" style="padding:22px 10px"><div>${icon('image')}</div>No shared photos yet.<br>Photos you send each other will show here.</div>`}`;
+ if(sc)sc.scrollTop=keepScroll;
+ const av=$('upAv');if(av&&hasStory)av.onclick=()=>openStory(u.id);
+ const sp=$('upStatPhotos');if(sp)sp.onclick=()=>{const t=$('upPhotosHead');if(t)t.scrollIntoView({behavior:'smooth'})};
+ $('upMsg').onclick=()=>{if(!blocked)openDM(u.id)};
+ $('upVoice').onclick=()=>callUser(u.id,false);
+ $('upVideo').onclick=()=>callUser(u.id,true);
+ $('upMute').onclick=async()=>{let conv=dm;
+  if(!conv){const j=await api('/api/dm',{userId:u.id});if(!j.ok){toast(j.error||'Failed');return}conv=dmConvWith(u.id)}
+  if(!conv)return;
+  const j=await api('/api/conv-pref',{convId:conv.id,mute:!muted});
+  toast(j.ok?(muted?'Chat unmuted':'Chat muted'):(j.error||'Failed'));renderUserProfile()};
+ const co=$('upChatOptions');if(co)co.onclick=()=>{curConv=dm.id;chatDetailsSheet(dm)};
+ $('upBlock').onclick=()=>{if(blocked){api('/api/block',{userId:u.id,block:false}).then(j=>{toast(j.ok?'Unblocked':(j.error||'Failed'));renderUserProfile()});return}
+  openSheet(`<h3>Block ${esc(u.name)}?</h3><p style="color:var(--muted);font-size:14px;line-height:1.55">They will not be able to message you. You can unblock anytime from this profile.</p>
+  <button class="primary" style="max-width:none;background:#ff3b30" id="upBlockGo">Block</button>
+  <button class="pbtn" id="upBlockCancel">Cancel</button>`);
+  $('upBlockCancel').onclick=closeSheet;
+  $('upBlockGo').onclick=async()=>{const j=await api('/api/block',{userId:u.id,block:true});
+   closeSheet();toast(j.ok?'Blocked':(j.error||'Failed'));renderUserProfile()}};
+ $('upReport').onclick=()=>reportSheet(u.id,null);
+ box.querySelectorAll('[data-up-group]').forEach(el=>el.onclick=()=>openConv(el.dataset.upGroup));
+ box.querySelectorAll('[data-up-photo]').forEach(img=>img.onclick=()=>{const x=photos[+img.dataset.upPhoto];if(!x)return;
+  openSheet(`<img src="${x.photo}" style="width:100%;border-radius:14px;${x.spoiler?'filter:blur(18px)':''}" id="upPhotoBig" alt="Shared photo">
+  <p style="color:var(--muted);font-size:13px;text-align:center">${x.senderId===S.me.id?'Sent by you':'Sent by '+esc(u.name)} · ${fmtTime(x.time)}${x.spoiler?' · Spoiler — tap photo to reveal':''}</p>`);
+  if(x.spoiler)$('upPhotoBig').onclick=e=>{e.target.style.filter=''}})}
+$('upBack').onclick=()=>{const back=profileReturn&&profileReturn!=='scr-userprofile'?profileReturn:'scr-people';
+ if(back==='scr-thread'&&profileReturnConv)curConv=profileReturnConv;
+ show(back);if(back==='scr-thread')renderThread(false);if(back==='scr-inbox')renderInbox();if(back==='scr-people')renderPeople()};
+$('upShare').onclick=async()=>{const u=userById(profileUserId);if(!u)return;
+ const link=location.origin+'/@'+(u.username||'');
+ try{await navigator.clipboard.writeText(link);toast('Profile link copied')}catch(e){toast(link)}};
 $('peopleSearch').oninput=renderPeople;
 // avatar long-press preview (people + notes) via delegation
 document.addEventListener('touchstart',e=>{const av=e.target.closest('.avwrap');if(!av)return;
@@ -1221,15 +1312,8 @@ function renderPeople(){if(!S)return;const q=($('peopleSearch').value||'').toLow
   <button class="pbtn" style="width:auto;margin:0;padding:9px 13px" data-msg="${u.id}">Message</button></div>`).join('')
   :`<div class="empty"><div>${icon('users')}</div>No one else is here yet.<br>Share the link with your people!</div>`);
  document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=e=>{e.stopPropagation();openDM(b.dataset.msg)});
- document.querySelectorAll('[data-person]').forEach(el=>el.onclick=()=>openDM(el.dataset.person));
+ document.querySelectorAll('[data-person]').forEach(el=>el.onclick=()=>{if(window._avLong){window._avLong=false;return}openUserProfile(el.dataset.person)});
 }
-$('peopleSearch').oninput=renderPeople;
-// avatar long-press preview (people + notes) via delegation
-document.addEventListener('touchstart',e=>{const av=e.target.closest('.avwrap');if(!av)return;
- const row=e.target.closest('[data-person]');const note=e.target.closest('[data-note-user]');
- const uid=row?row.dataset.person:note?note.dataset.noteUser:null;if(!uid)return;
- window._avT=setTimeout(()=>{window._avLong=true;profilePreview(userById(uid))},520)},{passive:true});
-document.addEventListener('touchend',()=>clearTimeout(window._avT));
 function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.style.setProperty('--accent',S.me.accent);
  $('profHdr').textContent=S.me.username?'@'+S.me.username:'Profile';
  $('profAv').innerHTML=avInner(S.me); $('profName').innerHTML=esc(S.me.name)+vbadge(S.me);
@@ -1651,7 +1735,7 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
    const n=msgs.filter(x=>x.senderId!==S.me.id&&x.time>divAt).length;
    html+=`<div class="unread-div" id="unreadDivider">${n} unread message${n===1?'':'s'}</div>`}
   const me=m.senderId===S.me.id;const prev=msgs[i-1];
-  if(c.type!=='dm'&&!me&&(!prev||prev.senderId!==m.senderId))html+=`<div class="sname">${esc(m.senderName)}</div>`;
+  if(c.type!=='dm'&&!me&&(!prev||prev.senderId!==m.senderId))html+=`<div class="sname" data-sender="${m.senderId}" title="View profile">${esc(m.senderName)}</div>`;
   const reacts=Object.entries(m.reactions||{});
   let inner='';
   if(m.unsent)inner+=me?'You unsent a message':esc(m.senderName)+' unsent a message';
@@ -1667,7 +1751,7 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
   else{if(m.sticker)inner+=stickerSvg(m.sticker);
    if(m.file)inner+=`<a class="file-card" href="${m.file.data}" download="${esc(m.file.name)}"><span class="file-ic">${icon('file')}</span><span style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.file.name)}</b><small style="opacity:.75">${m.file.size?Math.max(1,Math.round(m.file.size/1024))+' KB · ':''}Tap to download</small></span></a>`;
    if(m.location)inner+=`<a class="loc-card" href="https://www.google.com/maps?q=${m.location.lat},${m.location.lng}" target="_blank" rel="noopener"><span class="loc-map">${icon('mappin')}</span><b>${esc(m.location.label||'Shared location')}</b><br><small style="opacity:.75">${(+m.location.lat).toFixed(5)}, ${(+m.location.lng).toFixed(5)} · Open in Maps</small></a>`;
-   if(m.contact)inner+=`<span class="contact-card"><span style="display:flex;align-items:center;gap:11px"><span class="avwrap" style="width:46px;height:46px;margin:0"><span class="ring noring" style="width:46px;height:46px;display:block"><span class="av" style="display:grid">${m.contact.avatar?`<img src="${m.contact.avatar}" alt="">`:initial(m.contact.name)}</span></span></span><span><b>${esc(m.contact.name)}</b>${vbadge(m.contact)}<br><small style="opacity:.75">@${esc(m.contact.username||'')}</small></span></span><button class="pbtn" style="margin:10px 0 0;padding:9px" data-contact-msg="${m.contact.userId}">Message</button></span>`;
+   if(m.contact)inner+=`<span class="contact-card"><span style="display:flex;align-items:center;gap:11px"><span class="avwrap" style="width:46px;height:46px;margin:0"><span class="ring noring" style="width:46px;height:46px;display:block"><span class="av" style="display:grid">${m.contact.avatar?`<img src="${m.contact.avatar}" alt="">`:initial(m.contact.name)}</span></span></span><span data-contact-profile="${m.contact.userId}" style="cursor:pointer"><b>${esc(m.contact.name)}</b>${vbadge(m.contact)}<br><small style="opacity:.75">@${esc(m.contact.username||'')}</small></span></span><button class="pbtn" style="margin:10px 0 0;padding:9px" data-contact-msg="${m.contact.userId}">Message</button></span>`;
    if(m.viewOnce&&!me)inner+=m.viewOnceOpened
      ?`<span class="vo-btn" style="cursor:default"><span class="vo-ic">${icon('eyeoff')}</span><span>Opened<small>View once photo</small></span></span>`
      :`<button class="vo-btn" data-viewonce="${m.id}"><span class="vo-ic">${icon('eyeoff')}</span><span>View once photo<small>Tap to open — one time only</small></span></button>`;
@@ -1685,7 +1769,7 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
   if(m.scheduled&&!m.unsent)inner+=' <span class="edited">(scheduled)</span>';
   if(m.edited&&!m.unsent)inner+=` <span class="edited">· Edited</span>`;
   if(m.forwarded&&!m.unsent)html+=`<div class="fwd-label ${me?'me':''}">Forwarded${m.forwardedCount?' · forwarded '+m.forwardedCount+' time'+(m.forwardedCount===1?'':'s'):''}</div>`;
-  html+=`<div class="mrow ${me?'me':''}" data-mrow="${m.id}"><span class="swipe-reply-ic">${icon('reply')}</span>${me?'':`<div class="mav">${avInner(userById(m.senderId)||{name:m.senderName})}</div>`}
+  html+=`<div class="mrow ${me?'me':''}" data-mrow="${m.id}"><span class="swipe-reply-ic">${icon('reply')}</span>${me?'':`<div class="mav" data-sender="${m.senderId}" title="View profile">${avInner(userById(m.senderId)||{name:m.senderName})}</div>`}
    <div class="bub ${m.heart?'heart':''} ${!m.unsent&&m.text&&emojiOnly(m.text)&&!m.photo&&!m.replyTo?'big-emoji':''} ${m.vanish?'vanish':''} ${m.unsent?'unsent':''}" data-msg="${m.id}" title="${fmtTime(m.time)}">${inner}
    ${m.starred?'<span class="star-ic" title="Starred">★</span> ':''}${reacts.length?`<div class="react-badge">${reacts.map(([e,n])=>e+(n>1?n:'')).join(' ')}</div>`:''}</div></div>`;
   if(me&&i===msgs.length-1&&!m.unsent){const seen=m.seenBy&&m.seenBy.length;
@@ -1699,6 +1783,7 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
  lastMsgCount=msgs.length;
  // poll vote
  box.querySelectorAll('[data-poll]').forEach(b=>b.onclick=()=>api('/api/poll-vote',{msgId:b.dataset.poll,option:+b.dataset.opt}));
+ box.querySelectorAll('[data-sender]').forEach(el=>el.onclick=e=>{e.stopPropagation();openUserProfile(el.dataset.sender)});
  box.querySelectorAll('[data-load-media]').forEach(b=>b.onclick=e=>{e.stopPropagation();
   loadedMedia.add(b.dataset.loadMedia);renderThread(false)});
  box.querySelectorAll('[data-spoiler]').forEach(el=>el.onclick=e=>{e.stopPropagation();el.classList.toggle('revealed')});
@@ -1716,6 +1801,7 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
   try{localStorage.nobiVoiceSpeed=b.dataset.speed}catch(e){}
   b.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));audio.play()});
  box.querySelectorAll('[data-contact-msg]').forEach(b=>b.onclick=e=>{e.stopPropagation();openDM(b.dataset.contactMsg)});
+ box.querySelectorAll('[data-contact-profile]').forEach(el=>el.onclick=e=>{e.stopPropagation();openUserProfile(el.dataset.contactProfile)});
  box.querySelectorAll('[data-transcribe]').forEach(b=>b.onclick=e=>{e.stopPropagation();
   const out=document.getElementById('tr-'+b.dataset.transcribe);const mm=msgs.find(x=>x.id===b.dataset.transcribe);
   if(mm&&mm.voiceTranscript){out.style.display='block';out.textContent=mm.voiceTranscript;return}
@@ -1991,7 +2077,12 @@ function finishRecording(sendIt){if(!mediaRec)return;const rec=mediaRec;mediaRec
  try{rec.stop()}catch{stopRecUI()}}
 $('recSend').onclick=()=>finishRecording(true);
 $('recCancel').onclick=()=>{finishRecording(false);toast('Voice note cancelled')};
-$('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
+function chatHeaderTap(){const c=curConvObj();if(!c)return;
+ if(c.type==='dm'){const other=userById(c.members.find(id=>id!==S.me.id));if(other){openUserProfile(other.id);return}}
+ chatDetailsSheet(c)}
+$('thWho').onclick=chatHeaderTap;
+$('thAvWrap').onclick=chatHeaderTap;
+function chatDetailsSheet(c){if(!c)return;
  const members=c.members.map(id=>userById(id)).filter(Boolean);
  openSheet(`<h3>${esc(c.name)}</h3>
  ${(c.type==='group'||c.type==='channel')&&c.adminId===S.me.id?`<button class="act" id="groupEditBtn">${icon('edit')}Edit group name, photo and description</button>`:''}
@@ -2010,8 +2101,9 @@ $('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
  <div class="sec" style="padding-left:4px">Members (${members.length})</div>
  ${members.length>3?'<input type="text" id="memberSearch" placeholder="Search members by name or @username" autocapitalize="none">':''}
  ${c.type==='group'?`${(c.adminId===S.me.id||(c.admins||[]).includes(S.me.id))?`<button class="act" id="groupAddBtn">${icon('plus')}Add people</button>`:''}<button class="act red" id="groupLeaveBtn">${icon('logout')}Leave group</button>`:''}
- <div id="memberList">${members.map(u=>`<div class="row" style="padding:7px 2px" data-member-row="${esc((u.name+' @'+(u.username||'')).toLowerCase())}"><div class="avwrap" style="width:42px;height:42px"><div class="ring ${u.active?'':'noring'}" style="width:42px;height:42px"><div class="av" style="font-size:15px">${initial(u.name)}</div></div></div>
+ <div id="memberList">${members.map(u=>`<div class="row" style="padding:7px 2px;cursor:pointer" data-member-id="${u.id}" data-member-row="${esc((u.name+' @'+(u.username||'')).toLowerCase())}"><div class="avwrap" style="width:42px;height:42px"><div class="ring ${u.active?'':'noring'}" style="width:42px;height:42px"><div class="av" style="font-size:15px">${initial(u.name)}</div></div></div>
  <div class="mid"><div class="nm">${esc(u.name)}${u.id===S.me.id?' (You)':''}</div><div class="pv">${u.username?'@'+esc(u.username)+' · ':''}${u.id===c.adminId?'Owner · ':(c.admins||[]).includes(u.id)?'Admin · ':''}${(c.mutedMembers||[]).includes(u.id)?'Muted · ':''}${u.active?'Active now':'Offline'}</div></div>${c.type==='group'&&(c.adminId===S.me.id||(c.admins||[]).includes(S.me.id))&&u.id!==S.me.id?`<span style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end"><button class="pbtn" style="width:auto;margin:0;padding:7px 10px" data-role="${u.id}">${(c.admins||[]).includes(u.id)?'Remove admin':'Make admin'}</button><button class="pbtn" style="width:auto;margin:0;padding:7px 10px" data-mute-member="${u.id}">${(c.mutedMembers||[]).includes(u.id)?'Unmute':'Mute'}</button><button class="pbtn red" style="width:auto;margin:0;padding:7px 10px" data-remove="${u.id}">Remove</button></span>`:''}</div>`).join('')}</div><div class="empty" id="memberNone" style="display:none;padding:14px">No member matches that search.</div>`);
+ document.querySelectorAll('[data-member-id]').forEach(el=>el.onclick=e=>{if(e.target.closest('button'))return;openUserProfile(el.dataset.memberId)});
  const ms=$('memberSearch');if(ms)ms.oninput=()=>{const q=ms.value.trim().toLowerCase();let shown=0;
   document.querySelectorAll('[data-member-row]').forEach(r=>{const on=!q||r.dataset.memberRow.includes(q);
    r.style.display=on?'flex':'none';if(on)shown++});
