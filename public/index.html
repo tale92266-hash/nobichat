@@ -103,6 +103,29 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 .pbtn.red{color:#ff5c5c}
 #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:#262626;color:#fff;padding:11px 18px;border-radius:99px;font-size:13.5px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:88vw;text-align:center}
 #toast.on{opacity:1;transform:translateX(-50%)}
+.pinbar{display:none;align-items:center;gap:9px;padding:8px 14px;background:#141414;border-bottom:1px solid #262626;font-size:13px;flex:none;cursor:pointer}
+.pinbar.on{display:flex}.pinbar div{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dbdbdb}
+.schedbar{display:none;flex-wrap:wrap;gap:7px;padding:7px 14px;background:#141414;border-top:1px solid #262626;flex:none}
+.schedbar.on{display:flex}
+.schedchip{background:#262626;border:1px solid #363636;border-radius:99px;padding:5px 6px 5px 12px;font-size:12.5px;display:flex;align-items:center;gap:7px;max-width:100%}
+.schedchip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.schedchip button{background:#363636;border:0;color:#fff;border-radius:50%;width:20px;height:20px;font-size:11px;flex:none}
+.bub.unsent{background:#1a1a1a!important;color:#8e8e8e;font-style:italic;border:1px solid #2c2c2e}
+.bub.flash{outline:2px solid #0095f6;outline-offset:2px}
+.translate-link{display:block;margin-top:5px;font-size:11.5px;color:#0095f6;cursor:pointer;font-style:normal}
+.me .translate-link{color:#ffd7ec}
+.translated{margin-top:5px;padding-top:5px;border-top:1px solid #ffffff2b;font-size:13.5px;opacity:.92}
+.bub audio{width:210px;max-width:62vw;height:36px;display:block}
+.speedrow{display:flex;gap:6px;margin-top:6px}
+.speedrow button{background:#ffffff22;color:#fff;border:0;border-radius:99px;padding:4px 11px;font-size:11.5px}
+.speedrow button.on{background:#0095f6}
+.theme-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:6px 0 4px}
+.theme-opt{border:2px solid transparent;border-radius:16px;height:64px;cursor:pointer;position:relative;color:#fff;font-size:11.5px;font-weight:700;display:flex;align-items:flex-end;padding:7px}
+.theme-opt.on{border-color:#0095f6}
+#doodleCanvas{width:100%;height:320px;background:#fff;border-radius:16px;touch-action:none;display:block}
+.recbar{display:none;align-items:center;gap:10px;padding:10px 16px;background:#2a0f16;border-top:1px solid #d62976;font-size:14px;flex:none}
+.recbar.on{display:flex}.recdot{width:11px;height:11px;border-radius:50%;background:#ff3b30;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><div id="app">
 <!-- JOIN -->
@@ -147,13 +170,20 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 <div class="who" id="thWho"><b id="thName">Chat</b><small id="thStatus"></small></div>
 <button class="iconbtn" id="callBtn" aria-label="Voice call">📞</button>
 <button class="iconbtn" id="videoBtn" aria-label="Video call">🎥</button></div>
+<div class="pinbar" id="pinBar">📌<div id="pinTxt"></div><span style="color:#8e8e8e" id="pinCount"></span></div>
 <div id="msgs"></div>
 <div class="replybar" id="replyBar"><div id="replyTxt"></div><button class="iconbtn" id="replyCancel">✕</button></div>
 <div class="emoji-panel" id="emojiPanel"></div>
+<div class="schedbar" id="schedBar"></div>
+<div class="recbar" id="recBar"><div class="recdot"></div><div style="flex:1" id="recTime">Recording 0:00</div>
+<button class="cbtn" id="recCancel" aria-label="Cancel recording">🗑️</button>
+<button class="cbtn" id="recSend" aria-label="Send voice note" style="color:#0095f6;font-size:15px;font-weight:700;width:auto">Send</button></div>
 <div class="composer"><div class="cbar">
 <button class="cbtn" id="camBtn" aria-label="Camera">📷</button>
 <textarea id="msgInput" rows="1" placeholder="Message..." maxlength="2000"></textarea>
 <button class="cbtn" id="micBtn" aria-label="Voice note">🎤</button>
+<button class="cbtn" id="doodleBtn" aria-label="Draw">🎨</button>
+<button class="cbtn" id="clockBtn" aria-label="Schedule message">🕐</button>
 <button class="cbtn" id="galBtn" aria-label="Gallery">🖼️</button>
 <button class="cbtn" id="emojiBtn" aria-label="Emoji">😊</button>
 <button class="cbtn" id="heartBtn" aria-label="Send heart">❤️</button>
@@ -166,6 +196,8 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 <div id="toast"></div>
 <script>
 const $=id=>document.getElementById(id);
+const THEMES={default:'',sunset:'linear-gradient(180deg,#2b1055,#7597de)',ocean:'linear-gradient(180deg,#0f2027,#2c5364)',forest:'linear-gradient(180deg,#0b2e1f,#1d5c3f)',royal:'linear-gradient(180deg,#1a0533,#4a148c)',rose:'linear-gradient(180deg,#33081f,#7b1e4f)',midnight:'linear-gradient(180deg,#000428,#004e92)',peach:'linear-gradient(180deg,#3a1c12,#8a4b2a)'};
+const translations={};
 let S=null,sessionId=localStorage.nobiSession||null,curConv=null,replyTo=null,vanish=false,es=null,lastMsgCount=0;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const initial=n=>(n||'?').trim()[0]?.toUpperCase()||'?';
@@ -279,6 +311,8 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
   :c.type==='group'?c.members.length+' members'
   :c.type==='room'?S.users.length+' people here'
   :other?(other.active?'Active now':'Active '+fmtTime(other.lastSeen)):'';
+ $('msgs').style.background=THEMES[c.theme||'default']||'';
+ renderPinBar(c);renderSchedBar();
  const msgs=S.messages.filter(m=>m.convId===curConv);
  const box=$('msgs');const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<220;
  let html='',lastDay='';
@@ -288,17 +322,25 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
   if(c.type!=='dm'&&!me&&(!prev||prev.senderId!==m.senderId))html+=`<div class="sname">${esc(m.senderName)}</div>`;
   const reacts=Object.entries(m.reactions||{});
   let inner='';
-  if(m.replyTo)inner+=`<div class="quote"><b>${esc(m.replyTo.name)}</b><br>${esc(m.replyTo.text)}</div>`;
-  if(m.heart)inner+='❤️';
+  if(m.unsent)inner+=me?'You unsent a message':esc(m.senderName)+' unsent a message';
+  else if(m.replyTo)inner+=`<div class="quote"><b>${esc(m.replyTo.name)}</b><br>${esc(m.replyTo.text)}</div>`;
+  if(m.unsent){}
+  else if(m.heart)inner+='❤️';
   else if(m.poll){const total=m.poll.options.reduce((a,o)=>a+o.votes,0);
    inner+=`<div class="poll-q">📊 ${esc(m.poll.question)}</div>`+m.poll.options.map((o,oi)=>
     `<button class="poll-opt" data-poll="${m.id}" data-opt="${oi}"><div class="fill" style="width:${total?Math.round(o.votes/total*100):0}%"></div>
      <span><span>${o.mine?'✓ ':''}${esc(o.text)}</span><span>${total?Math.round(o.votes/total*100):0}%</span></span></button>`).join('')
     +`<div class="edited" style="margin-top:6px">${total} vote${total===1?'':'s'}</div>`}
-  else{if(m.photo)inner+=`<img src="${m.photo}" alt="Photo">`;if(m.text)inner+=esc(m.text).replace(/\n/g,'<br>')}
-  if(m.edited)inner+=` <span class="edited">· Edited</span>`;
+  else{if(m.photo)inner+=`<img src="${m.photo}" alt="Photo">`;
+   if(m.voice)inner+=`<audio controls preload="metadata" src="${m.voice}"></audio><div class="speedrow"><button data-speed="0.7">Deep</button><button data-speed="1" class="on">1x</button><button data-speed="1.5">1.5x</button><button data-speed="2">2x</button></div>`;
+   if(m.text)inner+=esc(m.text).replace(/\n/g,'<br>');
+   if(m.text&&m.text.trim().length>1){const tr=translations[m.id];
+    inner+=tr?`<div class="translated">${esc(tr)}</div><span class="translate-link" data-translate="${m.id}">Hide translation</span>`
+             :`<span class="translate-link" data-translate="${m.id}">Translate</span>`}}
+  if(m.scheduled&&!m.unsent)inner+=' <span class="edited">🕐</span>';
+  if(m.edited&&!m.unsent)inner+=` <span class="edited">· Edited</span>`;
   html+=`<div class="mrow ${me?'me':''}">${me?'':`<div class="mav">${initial(m.senderName)}</div>`}
-   <div class="bub ${m.heart?'heart':''} ${m.vanish?'vanish':''}" data-msg="${m.id}" title="${fmtTime(m.time)}">${m.vanish&&!m.heart?'👻 ':''}${inner}
+   <div class="bub ${m.heart?'heart':''} ${m.vanish?'vanish':''} ${m.unsent?'unsent':''}" data-msg="${m.id}" title="${fmtTime(m.time)}">${m.vanish&&!m.heart&&!m.unsent?'👻 ':''}${inner}
    ${reacts.length?`<div class="react-badge">${reacts.map(([e,n])=>e+(n>1?n:'')).join(' ')}</div>`:''}</div></div>`;
   if(me&&i===msgs.length-1)html+=`<div class="seen">${m.seenBy&&m.seenBy.length?'Seen':'Sent'} · ${fmtTime(m.time)}</div>`;
  });
@@ -308,6 +350,17 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
  lastMsgCount=msgs.length;
  // poll vote
  box.querySelectorAll('[data-poll]').forEach(b=>b.onclick=()=>api('/api/poll-vote',{msgId:b.dataset.poll,option:+b.dataset.opt}));
+ box.querySelectorAll('[data-translate]').forEach(el=>el.onclick=async e=>{e.stopPropagation();const m=msgs.find(x=>x.id===el.dataset.translate);if(!m)return;
+  if(translations[m.id]){delete translations[m.id];renderThread(false);return}
+  el.textContent='Translating...';
+  const isHindi=/[\u0900-\u097F]/.test(m.text);
+  const j=await api('/api/translate',{text:m.text,from:isHindi?'hi':'en',to:isHindi?'en':'hi'});
+  if(j.ok&&j.translated){translations[m.id]=j.translated;renderThread(false)}
+  else{el.textContent='Translate';toast(j.error||'Translation failed — try again')}});
+ box.querySelectorAll('.speedrow button').forEach(b=>b.onclick=e=>{e.stopPropagation();
+  const audio=b.closest('.bub').querySelector('audio');if(!audio)return;
+  audio.playbackRate=+b.dataset.speed;audio.preservesPitch=+b.dataset.speed>=1;
+  b.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));audio.play()});
  // message actions: long-press / right-click / double-tap heart
  box.querySelectorAll('[data-msg]').forEach(el=>{const m=msgs.find(x=>x.id===el.dataset.msg);let timer=null,lastTap=0;
   const start=e=>{timer=setTimeout(()=>msgActions(m),480)};
@@ -320,19 +373,23 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
  if(document.getElementById('scr-thread').classList.contains('on'))api('/api/seen',{convId:curConv});
 }
 function msgActions(m){const me=m.senderId===S.me.id;
+ if(m.unsent){openSheet('<h3>Message unsent</h3><p style="color:#a8a8a8;font-size:14px">This message was unsent for everyone.</p>');return}
+ const pinned=(curConvObj()?.pins||[]).includes(m.id);
  openSheet(`<div class="react-row">${['❤️','😂','😮','😢','😡','👍','🔥'].map(e=>`<button data-react="${e}">${e}</button>`).join('')}</div>
  <button class="act" id="actReply">↩️ Reply</button>
+ <button class="act" id="actPin">📌 ${pinned?'Unpin':'Pin'} message</button>
  ${m.text?'<button class="act" id="actCopy">📋 Copy</button>':''}
  ${me&&m.text&&!m.vanish?'<button class="act" id="actEdit">✏️ Edit</button>':''}
- ${me?'<button class="act red" id="actDelete">🗑️ Delete</button>':''}`);
+ ${me?'<button class="act red" id="actDelete">↩️ Unsend for everyone</button>':''}`);
  document.querySelectorAll('[data-react]').forEach(b=>b.onclick=async()=>{closeSheet();await api('/api/react',{msgId:m.id,emoji:b.dataset.react})});
+ $('actPin').onclick=async()=>{closeSheet();const j=await api('/api/pin',{msgId:m.id});if(!j.ok)toast(j.error||'Pin failed')};
  $('actReply').onclick=()=>{replyTo=m;closeSheet();updateReplyBar();$('msgInput').focus()};
  const cp=$('actCopy');if(cp)cp.onclick=()=>{navigator.clipboard?.writeText(m.text);closeSheet();toast('Copied')};
  const ed=$('actEdit');if(ed)ed.onclick=()=>{openSheet(`<h3>Edit message</h3><input type="text" id="editInput" value="${esc(m.text)}">
   <button class="primary" style="max-width:none" id="editSave">Save</button>`);
   $('editInput').focus();$('editSave').onclick=async()=>{const j=await api('/api/edit',{msgId:m.id,text:$('editInput').value});
    if(j.ok)closeSheet();else toast(j.error||'Edit failed')}};
- const del=$('actDelete');if(del)del.onclick=async()=>{closeSheet();await api('/api/delete',{msgId:m.id})};
+ const del=$('actDelete');if(del)del.onclick=async()=>{closeSheet();await api('/api/unsend',{msgId:m.id});toast('Message unsent for everyone')};
 }
 function updateReplyBar(){const bar=$('replyBar');
  if(replyTo){bar.classList.add('on');$('replyTxt').innerHTML=`Replying to <b>${esc(replyTo.senderName)}</b>: ${esc(replyTo.heart?'❤️':replyTo.photo?'📷 Photo':replyTo.text)}`}
@@ -343,7 +400,7 @@ const msgInput=$('msgInput');
 function autoGrow(){msgInput.style.height='auto';msgInput.style.height=Math.min(msgInput.scrollHeight,110)+'px';
  const has=msgInput.value.trim().length>0;
  $('sendBtn').style.display=has?'block':'none';
- ['micBtn','galBtn','emojiBtn','heartBtn'].forEach(id=>$(id).style.display=has?'none':'grid')}
+ ['micBtn','galBtn','emojiBtn','heartBtn','doodleBtn'].forEach(id=>$(id).style.display=has?'none':'grid')}
 let typingTimer=null;
 msgInput.addEventListener('input',()=>{autoGrow();if(!curConv)return;
  api('/api/typing',{convId:curConv,on:true});clearTimeout(typingTimer);
@@ -357,16 +414,43 @@ $('sendBtn').onclick=sendText;
 $('heartBtn').onclick=async()=>{if(curConv){await api('/api/send',{convId:curConv,heart:true,vanish});renderThread(true)}};
 $('callBtn').onclick=()=>toast('Voice calls are not available in Nobi Chat yet');
 $('videoBtn').onclick=()=>toast('Video calls are not available in Nobi Chat yet');
-$('micBtn').onclick=()=>toast('Voice notes are coming soon — type or send a photo for now');
+let mediaRec=null,recChunks=[],recStart=0,recTimerInt=null,recStream=null;
+$('micBtn').onclick=async()=>{if(!curConv)return;
+ if(!navigator.mediaDevices||!window.MediaRecorder){toast('Voice recording is not supported in this browser');return}
+ try{recStream=await navigator.mediaDevices.getUserMedia({audio:true})}catch{toast('Microphone permission denied — allow mic to send voice notes');return}
+ recChunks=[];mediaRec=new MediaRecorder(recStream);
+ mediaRec.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data)};
+ mediaRec.start();recStart=Date.now();$('recBar').classList.add('on');
+ const tick=()=>{const sec=Math.floor((Date.now()-recStart)/1000);$('recTime').textContent='Recording '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
+  if(sec>=120)finishRecording(true)};
+ tick();recTimerInt=setInterval(tick,500)};
+function stopRecUI(){clearInterval(recTimerInt);$('recBar').classList.remove('on');
+ if(recStream){recStream.getTracks().forEach(t=>t.stop());recStream=null}}
+function finishRecording(sendIt){if(!mediaRec)return;const rec=mediaRec;mediaRec=null;
+ rec.onstop=async()=>{stopRecUI();if(!sendIt||!recChunks.length)return;
+  const blob=new Blob(recChunks,{type:rec.mimeType||'audio/webm'});
+  if(blob.size>1400000){toast('Voice note too long — keep it under 2 minutes');return}
+  const reader=new FileReader();reader.onload=async()=>{await api('/api/send',{convId:curConv,voice:reader.result,vanish});renderThread(true)};
+  reader.readAsDataURL(blob)};
+ try{rec.stop()}catch{stopRecUI()}}
+$('recSend').onclick=()=>finishRecording(true);
+$('recCancel').onclick=()=>{finishRecording(false);toast('Voice note cancelled')};
 $('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
  const members=c.members.map(id=>userById(id)).filter(Boolean);
  openSheet(`<h3>${esc(c.name)}</h3>
  <button class="act" id="vanishToggle">${vanish?'👻 Vanish mode: ON (tap to turn off)':'👻 Vanish mode: OFF (tap to turn on)'}</button>
  <button class="act" id="pollBtn">📊 Create poll</button>
+ <button class="act" id="themeBtn">🎨 Chat theme</button>
  <div class="sec" style="padding-left:4px">Members</div>
  ${members.map(u=>`<div class="row" style="padding:7px 2px"><div class="avwrap" style="width:42px;height:42px"><div class="ring ${u.active?'':'noring'}" style="width:42px;height:42px"><div class="av" style="font-size:15px">${initial(u.name)}</div></div></div>
  <div class="mid"><div class="nm">${esc(u.name)}${u.id===S.me.id?' (You)':''}</div><div class="pv">${u.active?'Active now':'Offline'}</div></div></div>`).join('')}`);
  $('vanishToggle').onclick=()=>{vanish=!vanish;closeSheet();toast(vanish?'Vanish mode ON — messages disappear after seen 👻':'Vanish mode OFF')};
+ $('themeBtn').onclick=()=>{const names={default:'Default',sunset:'Sunset',ocean:'Ocean',forest:'Forest',royal:'Royal',rose:'Rose',midnight:'Midnight',peach:'Peach'};
+  openSheet('<h3>🎨 Chat theme</h3><p style="color:#a8a8a8;font-size:13px;margin:-6px 0 12px">Theme dono taraf dikhega.</p><div class="theme-grid">'
+  +Object.keys(THEMES).map(t=>`<div class="theme-opt ${(c.theme||'default')===t?'on':''}" data-theme="${t}" style="background:${THEMES[t]||'#262626'}">${names[t]}</div>`).join('')+'</div>');
+  document.querySelectorAll('[data-theme]').forEach(el=>el.onclick=async()=>{
+   const j=await api('/api/theme',{convId:curConv,theme:el.dataset.theme});
+   if(j.ok){closeSheet();toast('Theme changed for everyone')}else toast(j.error||'Theme failed')})};
  $('pollBtn').onclick=()=>{openSheet(`<h3>Create poll</h3><input type="text" id="pollQ" placeholder="Question" maxlength="120">
   <input type="text" id="pollO1" placeholder="Option 1" maxlength="60"><input type="text" id="pollO2" placeholder="Option 2" maxlength="60">
   <input type="text" id="pollO3" placeholder="Option 3 (optional)" maxlength="60">
@@ -392,6 +476,63 @@ const EMOJIS=['😀','😂','🥰','😍','😎','🤔','😴','🥳','😭','�
 $('emojiPanel').innerHTML=EMOJIS.map(e=>`<button>${e}</button>`).join('');
 $('emojiPanel').querySelectorAll('button').forEach(b=>b.onclick=()=>{msgInput.value+=b.textContent;autoGrow();msgInput.focus()});
 $('emojiBtn').onclick=()=>$('emojiPanel').classList.toggle('on');
+function renderPinBar(c){const bar=$('pinBar');const pins=(c.pins||[]).map(id=>S.messages.find(m=>m.id===id)).filter(m=>m&&!m.unsent);
+ if(!pins.length){bar.classList.remove('on');return}
+ const last=pins[pins.length-1];bar.classList.add('on');
+ $('pinTxt').textContent=(last.heart?'❤️':last.voice?'🎤 Voice note':last.photo?'📷 Photo':last.text);
+ $('pinCount').textContent=pins.length>1?pins.length+' pinned':'';
+ bar.onclick=()=>{const el=document.querySelector(`[data-msg="${last.id}"]`);
+  if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1600)}
+  else toast('Pinned message is further up — scroll to find it')}}
+function renderSchedBar(){const bar=$('schedBar');const mine=(S.scheduled||[]).filter(x=>x.convId===curConv);
+ if(!mine.length){bar.classList.remove('on');bar.innerHTML='';return}
+ bar.classList.add('on');
+ bar.innerHTML=mine.map(x=>`<div class="schedchip"><span>🕐 ${esc(x.text)} · ${new Date(x.at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</span><button data-sched-cancel="${x.id}" aria-label="Cancel scheduled">✕</button></div>`).join('');
+ bar.querySelectorAll('[data-sched-cancel]').forEach(b=>b.onclick=async()=>{await api('/api/schedule-cancel',{id:b.dataset.schedCancel});toast('Scheduled message cancelled')})}
+$('clockBtn').onclick=()=>{if(!curConv)return;const draft=msgInput.value.trim();
+ const d=new Date(Date.now()+3600e3);const pad=n=>String(n).padStart(2,'0');
+ const val=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+ openSheet(`<h3>🕐 Schedule message</h3>
+ <input type="text" id="schedText" placeholder="Message" maxlength="2000" value="${esc(draft)}">
+ <div style="display:flex;gap:8px;margin-bottom:12px">
+ <button class="pbtn" style="margin:0" data-quick="60">In 1 min</button>
+ <button class="pbtn" style="margin:0" data-quick="3600">In 1 hour</button>
+ <button class="pbtn" style="margin:0" data-quick="86400">Tomorrow</button></div>
+ <input type="datetime-local" id="schedAt" value="${val}" style="width:100%;background:#262626;border:1px solid #363636;color:#fff;border-radius:11px;padding:13px 14px;font-size:15px;outline:none;margin-bottom:10px;color-scheme:dark">
+ <button class="primary" style="max-width:none" id="schedGo">Schedule</button>`);
+ let quickSec=0;
+ document.querySelectorAll('[data-quick]').forEach(b=>b.onclick=()=>{quickSec=+b.dataset.quick;
+  document.querySelectorAll('[data-quick]').forEach(x=>x.style.background=x===b?'#0095f6':'#262626')});
+ $('schedGo').onclick=async()=>{const text=$('schedText').value.trim();if(!text){toast('Message likho pehle');return}
+  const at=quickSec?Date.now()+quickSec*1000:new Date($('schedAt').value).getTime();
+  const j=await api('/api/schedule',{convId:curConv,text,at,vanish,replyToId:replyTo?replyTo.id:null});
+  if(j.ok){closeSheet();msgInput.value='';autoGrow();replyTo=null;updateReplyBar();
+   toast('Scheduled for '+new Date(at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}
+  else toast(j.error||'Schedule failed')}};
+$('doodleBtn').onclick=()=>{if(!curConv)return;
+ openSheet(`<h3>🎨 Draw something</h3><canvas id="doodleCanvas" width="640" height="640"></canvas>
+ <div style="display:flex;gap:8px;align-items:center;margin:14px 0">
+ ${['#000000','#d62976','#0095f6','#2ee66b','#fa7e1e','#962fbf'].map(c=>`<button data-color="${c}" style="width:34px;height:34px;border-radius:50%;background:${c};border:2px solid #555"></button>`).join('')}
+ <button class="pbtn" style="margin:0;flex:1" id="doodleClear">Clear</button></div>
+ <button class="primary" style="max-width:none" id="doodleSend">Send drawing</button>`);
+ const cv=$('doodleCanvas'),ctx=cv.getContext('2d');
+ ctx.fillStyle='#ffffff';ctx.fillRect(0,0,cv.width,cv.height);
+ ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=7;ctx.strokeStyle='#000000';
+ let drawing=false,last=null,drawn=false;
+ const pos=e=>{const r=cv.getBoundingClientRect();const t=e.touches?e.touches[0]:e;
+  return{x:(t.clientX-r.left)*cv.width/r.width,y:(t.clientY-r.top)*cv.height/r.height}};
+ const start=e=>{e.preventDefault();drawing=true;last=pos(e)};
+ const move=e=>{if(!drawing)return;e.preventDefault();const pt=pos(e);
+  ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(pt.x,pt.y);ctx.stroke();last=pt;drawn=true};
+ const end=()=>{drawing=false};
+ cv.addEventListener('touchstart',start,{passive:false});cv.addEventListener('touchmove',move,{passive:false});cv.addEventListener('touchend',end);
+ cv.addEventListener('mousedown',start);cv.addEventListener('mousemove',move);cv.addEventListener('mouseup',end);cv.addEventListener('mouseleave',end);
+ document.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{ctx.strokeStyle=b.dataset.color;
+  document.querySelectorAll('[data-color]').forEach(x=>x.style.borderColor=x===b?'#fff':'#555')});
+ $('doodleClear').onclick=()=>{ctx.fillStyle='#ffffff';ctx.fillRect(0,0,cv.width,cv.height);drawn=false};
+ $('doodleSend').onclick=async()=>{if(!drawn){toast('Pehle kuch draw karo');return}
+  const data=cv.toDataURL('image/jpeg',0.85);closeSheet();
+  await api('/api/send',{convId:curConv,photo:data,text:'🎨 Drawing',vanish});renderThread(true)}};
 boot();
 </script>
 </body></html>

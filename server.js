@@ -1,13 +1,13 @@
-const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
-const users=new Map(),sessions=new Map(),convs=new Map(),msgs=[],reactions=new Map(),reads=new Map(),typingMap=new Map(),clients=new Set();
-convs.set('room',{id:'room',type:'room',name:'Nobi Chat Room',members:[],created:Date.now()});
+const http=require('http'),https=require('https'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const users=new Map(),sessions=new Map(),convs=new Map(),msgs=[],reactions=new Map(),reads=new Map(),typingMap=new Map(),clients=new Set(),scheduled=[];
+convs.set('room',{id:'room',type:'room',name:'Nobi Chat Room',members:[],created:Date.now(),theme:'default',pins:[]});
 const uid=()=>crypto.randomUUID();
 function pubUser(u){return{id:u.id,name:u.name,note:(u.note&&Date.now()-u.noteAt<864e5)?u.note:'',active:Date.now()-u.lastSeen<120000,lastSeen:u.lastSeen}}
 function convView(c,meId){const ms=msgs.filter(m=>m.convId===c.id&&!m.deleted);const last=ms[ms.length-1]||null;const rd=(reads.get(c.id)||{})[meId]||0;
  const unread=ms.filter(m=>m.senderId!==meId&&m.time>rd).length;
  const typ=Object.entries(typingMap.get(c.id)||{}).filter(([id,t])=>id!==meId&&Date.now()-t<4000).map(([id])=>users.get(id)?.name).filter(Boolean);
  let name=c.name;if(c.type==='dm'){const o=c.members.find(id=>id!==meId);name=users.get(o)?.name||'Chat'}
- return{id:c.id,type:c.type,name,members:c.members,unread,typing:typ,last:last?{text:last.heart?'❤️':last.poll?'📊 Poll':last.photo?'📷 Photo':last.text,time:last.time,senderId:last.senderId}:null,updated:last?last.time:c.created}}
+ return{id:c.id,type:c.type,name,members:c.members,unread,typing:typ,theme:c.theme||'default',pins:c.pins||[],last:last?{text:last.unsent?'Message unsent':last.heart?'❤️':last.poll?'📊 Poll':last.voice?'🎤 Voice note':last.photo?'📷 Photo':last.text,time:last.time,senderId:last.senderId}:null,updated:last?last.time:c.created}}
 function msgView(m,meId){const r=reactions.get(m.id)||{};const counts={};let mine=null;for(const[u,e]of Object.entries(r)){counts[e]=(counts[e]||0)+1;if(u===meId)mine=e}
  const rd=reads.get(m.convId)||{};const seenBy=Object.entries(rd).filter(([u,t])=>u!==m.senderId&&t>=m.time).map(([u])=>u);
  return{...m,senderName:users.get(m.senderId)?.name||'?',reactions:counts,myReaction:mine,seenBy,
@@ -15,7 +15,8 @@ function msgView(m,meId){const r=reactions.get(m.id)||{};const counts={};let min
 function state(meId){const myConvs=[...convs.values()].filter(c=>c.members.includes(meId));
  return{me:pubUser(users.get(meId)),users:[...users.values()].map(pubUser),
  convs:myConvs.map(c=>convView(c,meId)).sort((a,b)=>b.updated-a.updated),
- messages:msgs.filter(m=>!m.deleted&&myConvs.some(c=>c.id===m.convId)).slice(-500).map(m=>msgView(m,meId))}}
+ messages:msgs.filter(m=>!m.deleted&&myConvs.some(c=>c.id===m.convId)).slice(-500).map(m=>msgView(m,meId)),
+ scheduled:scheduled.filter(x=>x.senderId===meId).map(x=>({id:x.id,convId:x.convId,text:x.text,at:x.at}))}}
 function sendSSE(c,obj){try{c.res.write(`data: ${JSON.stringify(obj)}\n\n`)}catch{}}
 function pushToMembers(convId){const c=convs.get(convId);if(!c)return;for(const cl of clients)if(c.members.includes(cl.userId))sendSSE(cl,{type:'state',state:state(cl.userId)})}
 function pushAll(){for(const cl of clients)sendSSE(cl,{type:'state',state:state(cl.userId)})}
@@ -39,11 +40,11 @@ const server=http.createServer((req,res)=>{
   if(p==='/api/state')return json(200,{ok:true,state:state(me.id)});
   if(p==='/api/dm'){const other=users.get(d.userId);if(!other||other.id===me.id)return json(400,{ok:false});
    let c=[...convs.values()].find(c=>c.type==='dm'&&c.members.includes(me.id)&&c.members.includes(other.id));
-   if(!c){c={id:uid(),type:'dm',name:'',members:[me.id,other.id],created:Date.now()};convs.set(c.id,c)}
+   if(!c){c={id:uid(),type:'dm',name:'',members:[me.id,other.id],created:Date.now(),theme:'default',pins:[]};convs.set(c.id,c)}
    pushAll();return json(200,{ok:true,convId:c.id,state:state(me.id)})}
   if(p==='/api/group'){const ids=[...new Set((d.memberIds||[]).filter(id=>users.has(id)&&id!==me.id))];
    if(!ids.length)return json(400,{ok:false,error:'Select at least one person'});
-   const c={id:uid(),type:'group',name:String(d.name||'').trim().slice(0,40)||'Group',members:[me.id,...ids],created:Date.now()};
+   const c={id:uid(),type:'group',name:String(d.name||'').trim().slice(0,40)||'Group',members:[me.id,...ids],created:Date.now(),theme:'default',pins:[]};
    convs.set(c.id,c);pushAll();return json(200,{ok:true,convId:c.id,state:state(me.id)})}
   if(p==='/api/note'){me.note=String(d.text||'').trim().slice(0,60);me.noteAt=Date.now();pushAll();return json(200,{ok:true,state:state(me.id)})}
   if(p==='/api/rename'){const name=String(d.name||'').trim().slice(0,30);if(!name)return json(400,{ok:false});
@@ -56,13 +57,14 @@ const server=http.createServer((req,res)=>{
     let changed=false;for(const m of msgs)if(m.convId===conv.id&&m.vanish&&!m.deleted&&m.senderId!==me.id){m.deleted=true;changed=true}
     pushToMembers(conv.id)}return json(200,{ok:true})}
   if(p==='/api/send'){if(!conv||!conv.members.includes(me.id))return json(403,{ok:false});
-   const text=String(d.text||'').trim().slice(0,2000);const photo=typeof d.photo==='string'&&d.photo.startsWith('data:image/')&&d.photo.length<2e6?d.photo:null;
+   const text=String(d.text||'').trim().slice(0,2000);const voice=typeof d.voice==='string'&&d.voice.startsWith('data:audio/')&&d.voice.length<2e6?d.voice:null;
+   const photo=typeof d.photo==='string'&&d.photo.startsWith('data:image/')&&d.photo.length<2e6?d.photo:null;
    let poll=null;if(d.poll&&d.poll.question&&Array.isArray(d.poll.options)){const opts=d.poll.options.map(o=>String(o).trim().slice(0,60)).filter(Boolean).slice(0,6);
     if(opts.length>=2)poll={question:String(d.poll.question).trim().slice(0,120),options:opts.map(t=>({text:t,votes:[]}))}}
-   if(!text&&!photo&&!d.heart&&!poll)return json(400,{ok:false});
+   if(!text&&!photo&&!voice&&!d.heart&&!poll)return json(400,{ok:false});
    let replyTo=null;if(d.replyToId){const rm=msgs.find(m=>m.id===d.replyToId&&m.convId===conv.id&&!m.deleted);
-    if(rm)replyTo={id:rm.id,name:users.get(rm.senderId)?.name||'?',text:rm.heart?'❤️':rm.photo?'📷 Photo':rm.text.slice(0,120)}}
-   const m={id:uid(),convId:conv.id,senderId:me.id,text,photo,heart:!!d.heart,replyTo,edited:false,vanish:!!d.vanish,poll,time:Date.now(),deleted:false};
+    if(rm)replyTo={id:rm.id,name:users.get(rm.senderId)?.name||'?',text:rm.unsent?'Message unsent':rm.heart?'❤️':rm.voice?'🎤 Voice note':rm.photo?'📷 Photo':rm.text.slice(0,120)}}
+   const m={id:uid(),convId:conv.id,senderId:me.id,text,photo,voice,heart:!!d.heart,unsent:false,replyTo,edited:false,vanish:!!d.vanish,poll,time:Date.now(),deleted:false};
    msgs.push(m);if(msgs.length>2000)msgs.splice(0,msgs.length-2000);
    if(m.vanish)setTimeout(()=>{if(!m.deleted){m.deleted=true;pushToMembers(conv.id)}},3600e3);
    const r=reads.get(conv.id)||{};r[me.id]=Date.now();reads.set(conv.id,r);
@@ -75,8 +77,40 @@ const server=http.createServer((req,res)=>{
    if(msg.vanish)return json(403,{ok:false,error:'Vanish message cannot be edited'});
    const text=String(d.text||'').trim().slice(0,2000);if(!text)return json(400,{ok:false});
    msg.text=text;msg.edited=true;pushToMembers(msg.convId);return json(200,{ok:true,state:state(me.id)})}
-  if(p==='/api/delete'){if(!msg)return json(404,{ok:false});if(msg.senderId!==me.id)return json(403,{ok:false});
-   msg.deleted=true;pushToMembers(msg.convId);return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/delete'||p==='/api/unsend'){if(!msg)return json(404,{ok:false});if(msg.senderId!==me.id)return json(403,{ok:false});
+   msg.unsent=true;msg.text='';msg.photo=null;msg.voice=null;msg.heart=false;msg.poll=null;reactions.delete(msg.id);
+   const cc=convs.get(msg.convId);if(cc)cc.pins=(cc.pins||[]).filter(id=>id!==msg.id);
+   pushToMembers(msg.convId);return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/pin'){if(!msg)return json(404,{ok:false});const c=convs.get(msg.convId);if(!c.members.includes(me.id))return json(403,{ok:false});
+   c.pins=c.pins||[];if(c.pins.includes(msg.id))c.pins=c.pins.filter(id=>id!==msg.id);
+   else{if(msg.unsent)return json(400,{ok:false,error:'Unsent message cannot be pinned'});
+    if(c.pins.length>=3)return json(400,{ok:false,error:'Max 3 pinned messages — unpin one first'});c.pins.push(msg.id)}
+   pushToMembers(msg.convId);return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/theme'){if(!conv||!conv.members.includes(me.id))return json(403,{ok:false});
+   const THEMES=['default','sunset','ocean','forest','royal','rose','midnight','peach'];
+   if(!THEMES.includes(d.theme))return json(400,{ok:false,error:'Unknown theme'});
+   conv.theme=d.theme;pushToMembers(conv.id);return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/schedule'){if(!conv||!conv.members.includes(me.id))return json(403,{ok:false});
+   const text=String(d.text||'').trim().slice(0,2000);const at=+d.at;
+   if(!text)return json(400,{ok:false,error:'Message required'});
+   if(!at||at<Date.now()+1000||at>Date.now()+7*864e5)return json(400,{ok:false,error:'Pick a time within next 7 days'});
+   scheduled.push({id:uid(),convId:conv.id,senderId:me.id,text,at,vanish:!!d.vanish,replyToId:d.replyToId||null});
+   pushToMembers(conv.id);return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/schedule-cancel'){const i=scheduled.findIndex(x=>x.id===d.id&&x.senderId===me.id);
+   if(i<0)return json(404,{ok:false});const convId=scheduled[i].convId;scheduled.splice(i,1);
+   pushToMembers(convId);return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/translate'){const text=String(d.text||'').trim().slice(0,500);if(!text)return json(400,{ok:false,error:'Nothing to translate'});
+   const from=d.from==='hi'?'hi':'en',to=d.to==='hi'?'hi':'en';if(from===to)return json(400,{ok:false,error:'Same language'});
+   const q=encodeURIComponent(text);
+   https.get(`https://api.mymemory.translated.net/get?q=${q}&langpair=${from}|${to}`,{timeout:12000},r=>{
+    let body='';r.on('data',c=>body+=c);r.on('end',()=>{try{const j=JSON.parse(body);
+     const t=j.responseData&&j.responseData.translatedText;
+     if(t&&!/QUERY LENGTH LIMIT|INVALID|NO QUERY|MYMEMORY WARNING|USAGELIMITS/i.test(t))return json(200,{ok:true,translated:t});
+     return json(502,{ok:false,error:'Free translation limit reached for today — try again later'});
+    }catch{return json(502,{ok:false,error:'Translation service unavailable'})}});
+   }).on('error',()=>json(502,{ok:false,error:'Translation service unavailable — check connection'}))
+   .on('timeout',function(){this.destroy();json(502,{ok:false,error:'Translation timed out'})});
+   return}
   if(p==='/api/poll-vote'){if(!msg||!msg.poll)return json(404,{ok:false});const i=+d.option;
    if(!msg.poll.options[i])return json(400,{ok:false});
    msg.poll.options.forEach(o=>o.votes=o.votes.filter(v=>v!==me.id));msg.poll.options[i].votes.push(me.id);
@@ -87,4 +121,13 @@ const server=http.createServer((req,res)=>{
  if(!fp.startsWith(path.join(__dirname,'public'))||!fs.existsSync(fp)||fs.statSync(fp).isDirectory()){res.writeHead(404);return res.end('Not found')}
  res.writeHead(200,{'Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':'text/plain'});fs.createReadStream(fp).pipe(res);
 });
+setInterval(()=>{const now=Date.now();let changed=false;
+ for(let i=scheduled.length-1;i>=0;i--){const x=scheduled[i];if(x.at>now)continue;
+  scheduled.splice(i,1);const conv=convs.get(x.convId);if(!conv||!conv.members.includes(x.senderId))continue;
+  let replyTo=null;if(x.replyToId){const rm=msgs.find(m=>m.id===x.replyToId&&m.convId===conv.id&&!m.deleted&&!m.unsent);
+   if(rm)replyTo={id:rm.id,name:users.get(rm.senderId)?.name||'?',text:rm.text.slice(0,120)}}
+  const m={id:uid(),convId:conv.id,senderId:x.senderId,text:x.text,photo:null,voice:null,heart:false,unsent:false,replyTo,edited:false,vanish:!!x.vanish,poll:null,time:Date.now(),deleted:false,scheduled:true};
+  msgs.push(m);if(m.vanish)setTimeout(()=>{if(!m.deleted){m.deleted=true;pushToMembers(conv.id)}},3600e3);
+  changed=true;pushToMembers(conv.id)}
+},1000);
 server.listen(process.env.PORT||3210,()=>console.log('Nobi Chat on',process.env.PORT||3210));
