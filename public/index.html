@@ -280,6 +280,13 @@ html[data-bubble=pill] .bub{border-radius:26px;padding:11px 17px}
 .call-row .missed{color:#ff5c5c}.photo-tools{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
 .photo-tools button{border:1px solid var(--border2);background:var(--surface);color:var(--text);border-radius:99px;padding:8px 12px;font-weight:700}
 .photo-tools button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.announcebar{display:none;align-items:flex-start;gap:9px;padding:10px 14px;background:linear-gradient(90deg,#d6297622,#962fbf22);border-bottom:1px solid var(--border);font-size:13.5px;line-height:1.45;flex:none}
+.announcebar.on{display:flex}.announcebar b{color:var(--accent)}
+.searchdates{display:none;gap:8px;padding:0 14px 10px;align-items:center;font-size:12.5px;color:var(--muted)}
+.searchdates.on{display:flex}.searchdates input{flex:1;background:var(--surface);border:1px solid var(--border2);color:var(--text);border-radius:9px;padding:8px;font-size:13px;min-width:0}
+.react-sum{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.react-sum span{border:1px solid var(--border2);border-radius:99px;padding:6px 12px;font-size:15px}
+.react-sum span.mine{border-color:var(--accent);background:#0095f622}
+.qr-code{font-size:30px;font-weight:800;letter-spacing:6px;text-align:center;margin:10px 0}
 </style></head><body><div id="app">
 <!-- AUTH -->
 <section class="screen on" id="scr-join"><div id="join" style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;width:100%">
@@ -290,11 +297,14 @@ html[data-bubble=pill] .bub{border-radius:26px;padding:11px 17px}
 <div class="pw-wrap"><input id="authPass" type="password" placeholder="Password" autocomplete="current-password"><button class="pw-eye" id="pwEye" type="button">Show</button></div>
 <label style="display:flex;align-items:center;gap:9px;width:100%;max-width:320px;margin-top:4px;font-size:14px;color:var(--muted);cursor:pointer"><input type="checkbox" id="rememberMe" checked style="width:auto;margin:0;accent-color:var(--accent)"> Remember me for 30 days</label>
 <button class="primary" id="authBtn">Log in</button><div class="err" id="joinErr"></div>
-<p style="margin-top:14px;font-size:12.5px" id="authHint">New here? Tap Sign up to create your account.</p></div></section>
+<p style="margin-top:14px;font-size:12.5px" id="authHint">New here? Tap Sign up to create your account.</p>
+<button class="pbtn" id="qrLoginBtn" style="max-width:320px;margin-top:10px">Log in with QR code</button></div></section>
 <!-- INBOX -->
 <section class="screen" id="scr-inbox"><div class="offlinebar" id="offlineBar">You are offline — reconnecting...</div>
 <div class="hdr"><h2 id="myNameHdr">Nobi Chat</h2><button class="iconbtn" id="notifBtn" title="Notifications" aria-label="Notifications" style="position:relative" data-icon="bell"></button><button class="iconbtn" id="composeBtn" title="New message" aria-label="New message" data-icon="edit"></button></div>
-<div class="search"><span data-icon="search"></span><input id="inboxSearch" placeholder="Search chats, messages, people"></div><div id="globalResults"></div>
+<div class="search"><span data-icon="search"></span><input id="inboxSearch" placeholder="Search chats, messages, people"></div>
+<div class="searchdates" id="searchDates"><span>From</span><input type="date" id="searchFrom"><span>To</span><input type="date" id="searchTo"><button class="pbtn" id="searchDateClear" style="width:auto;margin:0;padding:7px 12px">Clear</button></div>
+<div id="globalResults"></div>
 <div class="hintbar" id="hintBar"><div><b>Quick tips:</b> swipe a chat left for options, long-press a message for reactions, swipe a message right to reply.</div><button class="iconbtn" id="hintClose" aria-label="Dismiss tips" data-icon="x"></button></div>
 <div class="notes" id="notesRow"></div>
 <div class="folders" id="folderRow">
@@ -347,6 +357,7 @@ html[data-bubble=pill] .bub{border-radius:26px;padding:11px 17px}
 <button class="iconbtn" id="threadSearchBtn" title="Search in chat" aria-label="Search in chat" data-icon="search"></button>
 <button class="iconbtn" id="callBtn" title="Voice call" aria-label="Voice call" data-icon="phone"></button>
 <button class="iconbtn" id="videoBtn" title="Video call" aria-label="Video call" data-icon="video"></button></div>
+<div class="announcebar" id="announceBar"></div>
 <div class="pinbar" id="pinBar"><span data-icon="pin"></span><div id="pinTxt"></div><span style="color:var(--muted2)" id="pinCount"></span></div>
 <div class="queuebar" id="queueBar"></div><div id="msgs"></div>
 <div class="replybar" id="replyBar"><div id="replyTxt"></div><button class="iconbtn" id="replyCancel" data-icon="x"></button></div>
@@ -488,7 +499,36 @@ function toast(t,undoFn){if(window._sessExpAt&&Date.now()-window._sessExpAt<2500
   b.style.cssText='margin-left:12px;background:none;border:0;color:var(--accent);font-weight:800;font-size:13.5px';
   b.onclick=()=>{el.classList.remove('on');undoFn()};el.appendChild(b)}
  el.classList.add('on');clearTimeout(window._toastT);window._toastT=setTimeout(()=>el.classList.remove('on'),2500)}
+let _restoring=false;
+async function tryAutoRestore(){if(_restoring)return false;let cred=null;
+ try{cred=JSON.parse(localStorage.nobiCred||'null')}catch(e){}
+ if(!cred||!cred.username||!cred.password)return false;
+ _restoring=true;
+ try{let r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cred)});
+  let j=await r.json().catch(()=>({}));
+  let recreated=false;
+  if(!j.ok&&/No account/.test(j.error||'')){
+   r=await fetch('/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name:cred.name||cred.username,username:cred.username,password:cred.password})});
+   j=await r.json().catch(()=>({}));recreated=j.ok}
+  if(j.ok&&j.sessionId){sessionId=j.sessionId;localStorage.nobiSession=sessionId;
+   show('scr-inbox');applyState(j.state);connectSSE();
+   if(recreated){let snap=null;try{snap=JSON.parse(localStorage.nobiProfileSnap||'null')}catch(e){}
+    if(snap){await api('/api/profile',{name:snap.name,bio:snap.bio||'',link:snap.link||'',avatar:snap.avatar||''});
+     await api('/api/prefs',{accent:snap.accent||'',wallpaper:snap.wallpaper||'',fontSize:snap.fontSize||'default',bubbleStyle:snap.bubbleStyle||'rounded',autoTranslate:!!snap.autoTranslate});
+     if(snap.privacy)await api('/api/privacy',snap.privacy);
+     if(snap.note)await api('/api/note',{text:snap.note})}
+    toast('Account restored on this device — chats from before the server reset cannot come back')}
+   else toast('Welcome back');
+   _restoring=false;return true}
+ }catch(e){}
+ _restoring=false;return false}
 function sessionExpired(){if(!sessionId&&!S)return;
+ if(localStorage.nobiCred){const oldSid=sessionId;sessionId=null;S=null;curConv=null;
+  if(es){es.close();es=null}
+  tryAutoRestore().then(ok=>{if(!ok){show('scr-join');setAuthMode('login');
+   $('joinErr').textContent='Session expired, login again';toast('Session expired, login again')}});
+  return}
  sessionId=null;S=null;curConv=null;replyTo=null;
  try{localStorage.removeItem('nobiSession');sessionStorage.removeItem('nobiSession')}catch(e){}
  if(es){es.close();es=null}
@@ -637,6 +677,7 @@ function richText(m){let h=esc(m.text).replace(/\n/g,'<br>');
  return h}
 let _inviteChecked=false;
 function applyState(st){const prev=S;S=st;
+ try{localStorage.nobiProfileSnap=JSON.stringify({name:st.me.name,username:st.me.username,bio:st.me.bio,link:st.me.link,avatar:st.me.avatar,note:st.me.note,accent:st.me.accent,wallpaper:st.me.wallpaper,fontSize:st.me.fontSize,bubbleStyle:st.me.bubbleStyle,privacy:st.me.privacy,autoTranslate:st.me.autoTranslate})}catch(e){}
  if(!_inviteChecked){_inviteChecked=true;const code=new URLSearchParams(location.search).get('invite');
   if(code){history.replaceState(null,'',location.pathname);
    setTimeout(async()=>{const j=await api('/api/join-invite',{code});
@@ -705,9 +746,42 @@ function connectSSE(){if(es)es.close();es=new EventSource('/events?sessionId='+e
    api('/api/state').then(j=>{if(j.ok&&b)b.classList.remove('on')}).catch(()=>{})
     .finally(()=>setTimeout(()=>window._sessCheck=false,10000))}}}
 applyThemeMode();
-async function boot(){show('scr-join');if(!sessionId)return;
+let _qrPoll=null;
+$('qrLoginBtn').onclick=async()=>{
+ openSheet('<h3>Log in with QR code</h3><p style="color:var(--muted);font-size:13.5px;line-height:1.55">On your other device, open Nobi Chat &rarr; Profile &rarr; Approve QR login, then scan this QR or enter the code.</p><div id="qrBox" style="text-align:center;padding:8px 0">Generating code...</div>');
+ let j;try{const r=await fetch('/api/qr-start',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});j=await r.json()}catch(e){j={}}
+ if(!j.ok){$('qrBox').textContent='Could not generate a code — check connection and try again';return}
+ const link=location.origin+'/?qr='+j.token;
+ $('qrBox').innerHTML='<img src="https://api.qrserver.com/v1/create-qr-code/?size=210x210&margin=8&data='+encodeURIComponent(link)+'" width="210" height="210" style="border-radius:14px;background:#fff" alt="Login QR code" onerror="this.style.display=\'none\'">'
+  +'<div class="qr-code">'+j.code+'</div><p style="color:var(--muted);font-size:13px">Code expires in 5 minutes. Waiting for approval...</p>';
+ clearInterval(_qrPoll);let tries=0;
+ _qrPoll=setInterval(async()=>{tries++;
+  if(!$('sheetBg').classList.contains('on')||tries>100){clearInterval(_qrPoll);return}
+  try{const r=await fetch('/api/qr-status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:j.token})});
+   const st=await r.json();
+   if(st.ok&&st.status==='approved'&&st.sessionId){clearInterval(_qrPoll);closeSheet();
+    sessionId=st.sessionId;localStorage.nobiSession=sessionId;
+    show('scr-inbox');applyState(st.state);connectSSE();toast('Logged in with QR code')}
+   else if(!st.ok){clearInterval(_qrPoll);const b=$('qrBox');if(b)b.innerHTML='<p style="color:#ff5c5c">'+esc(st.error||'Code expired')+'</p>'}
+  }catch(e){}},3000)};
+function qrApproveSheet(prefill){
+ openSheet(`<h3>Approve QR login</h3><p style="color:var(--muted);font-size:13.5px;line-height:1.55">Enter the 6-digit code shown on the other device. That device will log in as <b>@${esc(S.me.username||S.me.name)}</b>.</p>
+ <input type="text" id="qrCodeIn" inputmode="numeric" maxlength="6" placeholder="6-digit code" value="${esc(prefill||'')}" style="text-align:center;font-size:22px;letter-spacing:5px">
+ <div class="err" id="qrErr"></div>
+ <button class="primary" style="max-width:none" id="qrApproveGo">Approve login</button>`);
+ $('qrApproveGo').onclick=async()=>{const code=$('qrCodeIn').value.trim();
+  const j=await api('/api/qr-approve',{code});
+  if(j.ok){closeSheet();toast('Other device logged in')}else $('qrErr').textContent=j.error||'Approval failed'}}
+async function boot(){show('scr-join');
+ const qrTok=new URLSearchParams(location.search).get('qr');
+ if(qrTok){history.replaceState(null,'',location.pathname);window._qrTok=qrTok}
+ if(!sessionId){if(localStorage.nobiCred)await tryAutoRestore();return}
  for(let attempt=0;attempt<2;attempt++){try{const j=await api('/api/state');
-  if(j.ok){show('scr-inbox');connectSSE();return}
+  if(j.ok){show('scr-inbox');connectSSE();
+   if(window._qrTok){const t=window._qrTok;window._qrTok=null;
+    setTimeout(async()=>{const info=await api('/api/qr-info',{token:t});
+     if(info.ok)qrApproveSheet(info.code);else toast(info.error||'QR code expired')},700)}
+   return}
   return /* api() already handled invalid session: login screen + message */}
  catch(e){if(attempt===0)await new Promise(r=>setTimeout(r,2500))}}
  $('joinErr').textContent='Connection issue — tap Log in to try again'}
@@ -732,8 +806,9 @@ $('authBtn').onclick=async()=>{if(authBusy)return;
   const j=await r.json().catch(()=>({ok:false}));
   if(!j.ok||!j.sessionId){$('joinErr').textContent=j.error||'Failed, try again';return}
   sessionId=j.sessionId;
-  try{if($('rememberMe').checked){localStorage.nobiSession=sessionId;sessionStorage.removeItem('nobiSession')}
-   else{sessionStorage.nobiSession=sessionId;localStorage.removeItem('nobiSession')}}catch(e){}
+  try{if($('rememberMe').checked){localStorage.nobiSession=sessionId;sessionStorage.removeItem('nobiSession');
+    localStorage.nobiCred=JSON.stringify({username,password,name:$('authName').value.trim()||(j.state&&j.state.me.name)||username})}
+   else{sessionStorage.nobiSession=sessionId;localStorage.removeItem('nobiSession');localStorage.removeItem('nobiCred')}}catch(e){}
   show('scr-inbox');try{applyState(j.state)}catch(e){console.error(e)}connectSSE();
   toast(authMode==='signup'?'Welcome to Nobi Chat':'Welcome back')}
  catch(e){$('joinErr').textContent='Network issue — server may be waking up, wait a few seconds and tap again'}
@@ -821,10 +896,13 @@ function renderInbox(){if(!S)return;$('myNameHdr').textContent=S.me.username?'@'
 document.querySelectorAll('[data-folder]').forEach(b=>b.onclick=()=>{chatFolder=b.dataset.folder;
  document.querySelectorAll('[data-folder]').forEach(x=>x.classList.toggle('on',x===b));renderInbox()});
 let _searchT=null;
-$('inboxSearch').oninput=()=>{renderInbox();clearTimeout(_searchT);
+function runGlobalSearch(){clearTimeout(_searchT);
  const q=$('inboxSearch').value.trim();const box=$('globalResults');
+ $('searchDates').classList.toggle('on',q.length>=2);
  if(q.length<2){box.innerHTML='';return}
- _searchT=setTimeout(async()=>{const j=await api('/api/search',{q});
+ _searchT=setTimeout(async()=>{const from=$('searchFrom').value?new Date($('searchFrom').value+'T00:00:00').getTime():0;
+  const to=$('searchTo').value?new Date($('searchTo').value+'T23:59:59').getTime():0;
+  const j=await api('/api/search',{q,from,to});
   if($('inboxSearch').value.trim()!==q)return;
   if(!j.ok){box.innerHTML='';return}
   const has=(j.results||[]).length||(j.people||[]).length;
@@ -842,7 +920,10 @@ $('inboxSearch').oninput=()=>{renderInbox();clearTimeout(_searchT);
     if(t){t.scrollIntoView({behavior:'smooth',block:'center'});t.classList.add('flash');setTimeout(()=>t.classList.remove('flash'),1600)}
     else toast('Older message — scroll up in this chat to find it')},500)});
   box.querySelectorAll('[data-gperson]').forEach(el=>el.onclick=()=>profilePreview(userById(el.dataset.gperson)));
- },350)};
+ },350)}
+$('inboxSearch').oninput=()=>{renderInbox();runGlobalSearch()};
+$('searchFrom').onchange=runGlobalSearch;$('searchTo').onchange=runGlobalSearch;
+$('searchDateClear').onclick=()=>{$('searchFrom').value='';$('searchTo').value='';runGlobalSearch()};
 $('reqBtn').onclick=()=>{const reqs=S.convs.filter(c=>c.type==='dm'&&c.unread>0);
  openSheet('<h3>Message requests</h3>'+(reqs.length?reqs.map(c=>`<div class="row" style="padding:9px 2px" data-req="${c.id}"><div class="mid"><div class="nm">${esc(c.name)}</div><div class="pv">${esc(c.last?c.last.text:'')} · ${c.unread} unread</div></div></div>`).join('')
  :'<div class="empty">No message requests.<br>Unread direct chats will show here.</div>'));
@@ -947,6 +1028,9 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
  <div class="set-row" id="contactsRow" style="cursor:pointer"><span>${icon('users')}</span><div class="mid">Imported contacts<small>${(S.me.contacts||[]).length} contacts · import a .vcf file</small></div></div>
  <div class="set-row"><span>${icon('shield')}</span><div class="mid">Automatic backup<small>${S.me.lastBackupAt?'Last backup '+fmtTime(S.me.lastBackupAt):'Daily backup of chats and calls'}</small></div><button class="switch ${S.me.backupAuto?'on':''}" id="setBackup" aria-label="Toggle automatic backup"></button></div>
  <div class="set-row" id="backupNowRow" style="cursor:pointer"><span>${icon('download')}</span><div class="mid">Back up now<small>Download a chat backup file</small></div></div>
+ <div class="set-row"><span>${icon('chat')}</span><div class="mid">Auto-translate messages<small>Hindi &harr; English, automatically in chats</small></div><button class="switch ${S.me.autoTranslate?'on':''}" id="setAutoTr" aria-label="Toggle auto translate"></button></div>
+ <div class="set-row" id="qrApproveRow" style="cursor:pointer"><span>${icon('grid')}</span><div class="mid">Approve QR login<small>Log in on another device with a code</small></div></div>
+ <div class="set-row" id="ghBackupRow" style="cursor:pointer"><span>${icon('shield')}</span><div class="mid">Server backup<small>${S.me.backupStatus&&S.me.backupStatus.githubConfigured?('Encrypted GitHub backup on'+(S.me.backupStatus.lastBackupAt?' · last '+fmtTime(S.me.backupStatus.lastBackupAt):'')):'Not set up — tap to see how'}</small></div></div>
  <div class="set-row" id="exportRow" style="cursor:pointer"><span>${icon('share')}</span><div class="mid">Export chats<small>Download TXT or JSON</small></div></div>
  <div class="set-row" id="dataRow" style="cursor:pointer"><span>${icon('bookmark')}</span><div class="mid">Download my data<small>Full account export as JSON</small></div></div>
  <div class="set-row" id="logoutRow" style="cursor:pointer;color:#ff5c5c"><span>${icon('logout')}</span><div class="mid">Log out</div></div>
@@ -987,6 +1071,17 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
  $('logoutRow').onclick=doLogout;
  $('savedRow').onclick=()=>{const c=S.convs.find(x=>x.type==='saved');if(c)openConv(c.id)};
  $('exportRow').onclick=()=>exportChats(null);
+ $('setAutoTr').onclick=async()=>{const on=!S.me.autoTranslate;const j=await api('/api/prefs',{autoTranslate:on});
+  if(j.ok)toast(on?'Auto-translate on':'Auto-translate off')};
+ $('qrApproveRow').onclick=()=>qrApproveSheet('');
+ $('ghBackupRow').onclick=async()=>{const bs=S.me.backupStatus||{};
+  if(bs.githubConfigured){toast('Backing up to GitHub...');
+   const j=await api('/api/backup-github-now');
+   toast(j.ok?'Encrypted backup saved to GitHub':(j.error||'Backup failed'));return}
+  openSheet('<h3>Server backup</h3><p style="color:var(--muted);font-size:14px;line-height:1.6">The free server can reset on deploy. Two safety nets are built in:</p>'
+  +'<p style="font-size:14px;line-height:1.6"><b>1. This device:</b> with Remember me on, your account and profile restore automatically on this phone/browser after a reset.</p>'
+  +'<p style="font-size:14px;line-height:1.6"><b>2. Full server backup:</b> set <b>GITHUB_TOKEN</b> and <b>BACKUP_PASSPHRASE</b> in the Render environment. Then every change backs up encrypted (AES-256) to GitHub and restores on a fresh server — accounts and chats survive deploys.</p>'
+  +'<p style="color:var(--muted);font-size:13px;line-height:1.55">Without those two env values, no outside backup is possible — that is the honest limit of the free server.</p>')};
  $('broadcastRow').onclick=broadcastSheet;
  $('contactsRow').onclick=contactsSheet;
  $('backupNowRow').onclick=downloadBackup;
@@ -1176,6 +1271,10 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
   :c.type==='saved'?'Only you can see this':other?lastSeenText(other):'';
  $('msgs').style.background=THEMES[c.personalTheme||'']||THEMES[c.wallpaper||'']||THEMES[c.theme!=='default'?c.theme:(S.me.wallpaper||'default')]||'';
  renderPinBar(c);renderSchedBar();
+ const ab=$('announceBar');
+ if(c.announcement){ab.className='announcebar on';
+  ab.innerHTML='<span style="color:var(--accent);flex:none">'+icon('mega')+'</span><div style="flex:1;min-width:0"><b>Announcement</b> · '+esc(c.announcement.byName||'')+'<br>'+esc(c.announcement.text)+'</div>'}
+ else{ab.className='announcebar';ab.innerHTML=''}
  const msgs=S.messages.filter(m=>m.convId===curConv);
  const box=$('msgs');const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<220;
  let html='',lastDay='';
@@ -1205,7 +1304,8 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
      +(m.viewOnce?`<div class="edited" style="margin-top:5px">${m.viewOnceOpenedBy&&m.viewOnceOpenedBy.length?'Opened by '+esc(m.viewOnceOpenedBy.join(', ')):'View once album · not opened yet'}</div>`:'');
    else if(m.photo)inner+=`<img src="${m.photo}" alt="Photo">`+(m.viewOnce?`<div class="edited" style="margin-top:5px">${me?(m.viewOnceOpenedBy&&m.viewOnceOpenedBy.length?'Opened by '+esc(m.viewOnceOpenedBy.join(', ')):'View once photo · not opened yet'):'View once photo'}</div>`:'');
    if(m.voice){const bars=Array.from({length:26},(_,i)=>{const h=6+Math.round(20*Math.abs(Math.sin(i*1.7+m.id.charCodeAt(i%m.id.length))));return `<i style="height:${h}px"></i>`}).join('');
-    inner+=`<div class="wave" aria-hidden="true">${bars}</div><audio controls preload="metadata" src="${m.voice}"></audio><div class="speedrow"><button data-speed="0.7">Deep</button><button data-speed="1" class="on">1x</button><button data-speed="1.5">1.5x</button><button data-speed="2">2x</button><button data-transcribe="${m.id}">Transcribe</button></div><div class="translated" id="tr-${m.id}" style="display:none"></div>`}
+    const vs=localStorage.nobiVoiceSpeed||'1';
+    inner+=`<div class="wave" aria-hidden="true">${bars}</div><audio controls preload="metadata" src="${m.voice}"></audio><div class="speedrow">${[['0.7','Deep'],['1','1x'],['1.5','1.5x'],['2','2x']].map(([v,l])=>`<button data-speed="${v}" class="${vs===v?'on':''}">${l}</button>`).join('')}<button data-transcribe="${m.id}">Transcribe</button></div><div class="translated" id="tr-${m.id}" style="display:none"></div>`}
    if(m.text){const eo=emojiOnly(m.text);inner+=eo?`<span class="e${eo}">${esc(m.text.trim())}</span>`:richText(m)}
    if(m.linkPreview)inner+=`<a class="link-card" href="${esc(m.linkPreview.url)}" target="_blank" rel="noopener"><b>${esc(m.linkPreview.title)}</b><small>${esc(m.linkPreview.host)}</small></a>`;
    if(!me&&m.text&&!m.photo&&!m.voice&&m.text.trim().length>1){const tr=translations[m.id];
@@ -1249,6 +1349,7 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
  box.querySelectorAll('.speedrow button').forEach(b=>b.onclick=e=>{e.stopPropagation();
   const audio=b.closest('.bub').querySelector('audio');if(!audio)return;
   audio.playbackRate=+b.dataset.speed;audio.preservesPitch=+b.dataset.speed>=1;
+  try{localStorage.nobiVoiceSpeed=b.dataset.speed}catch(e){}
   b.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));audio.play()});
  box.querySelectorAll('[data-contact-msg]').forEach(b=>b.onclick=e=>{e.stopPropagation();openDM(b.dataset.contactMsg)});
  box.querySelectorAll('[data-transcribe]').forEach(b=>b.onclick=e=>{e.stopPropagation();
@@ -1286,10 +1387,18 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
     document.body.appendChild(bh);setTimeout(()=>bh.remove(),720);if(navigator.vibrate)navigator.vibrate(15)}
    lastTap=now});
   const badge=el.querySelector('.react-badge');
-  if(badge)longPress(badge,()=>{const list=m.reactionUsers||[];
-   openSheet('<h3>Reactions</h3>'+(list.length?list.map(r=>`<div class="row" style="padding:9px 2px"><div class="avwrap" style="width:42px;height:42px"><div class="ring noring" style="width:42px;height:42px"><div class="av" style="font-size:15px">${initial(r.name)}</div></div></div><div class="mid"><div class="nm">${esc(r.name)}</div></div><span style="font-size:21px">${r.emoji}</span></div>`).join(''):'<div class="empty">No reactions yet</div>'))});
+  if(badge){const showReacts=e=>{if(e)e.stopPropagation();
+    const sum=m.reactionSummary||[];const list=m.reactionUsers||[];
+    openSheet('<h3>Reactions</h3>'
+     +(sum.length?'<div class="react-sum">'+sum.map(x=>`<span class="${x.mine?'mine':''}">${x.emoji} ${x.count}</span>`).join('')+'</div>':'')
+     +(list.length?list.map(r=>`<div class="row" style="padding:9px 2px"><div class="avwrap" style="width:42px;height:42px"><div class="ring noring" style="width:42px;height:42px"><div class="av" style="font-size:15px">${initial(r.name)}</div></div></div><div class="mid"><div class="nm">${esc(r.name)}</div></div><span style="font-size:21px">${r.emoji}</span></div>`).join(''):'<div class="empty">No reactions yet</div>'))};
+   badge.style.cursor='pointer';badge.title='Reaction summary';
+   badge.addEventListener('click',showReacts);longPress(badge,showReacts)}
  });
+ box.querySelectorAll('audio').forEach(a=>{const vs=+(localStorage.nobiVoiceSpeed||1);
+  a.playbackRate=vs;a.preservesPitch=vs>=1});
  renderQuickReplies(c,msgs);
+ if(S.me.autoTranslate)autoTranslateVisible(msgs);
  if(document.getElementById('scr-thread').classList.contains('on')){
   const lastM=msgs[msgs.length-1];const key=curConv+':'+(lastM?lastM.id:'');
   if(key!==lastSeenKey){lastSeenKey=key;clearTimeout(window._seenT);
@@ -1297,6 +1406,15 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
     api('/api/seen',{convId:curConv,seenIds:vanishIds})},400)}}
 }
 
+const _autoTrBusy=new Set();
+async function autoTranslateVisible(msgs){
+ const todo=msgs.filter(m=>m.senderId!==S.me.id&&m.text&&!m.unsent&&m.text.trim().length>1&&!translations[m.id]&&!_autoTrBusy.has(m.id)).slice(-5);
+ for(const m of todo){_autoTrBusy.add(m.id);
+  const isHindi=/[\u0900-\u097F]/.test(m.text)||/\b(kaise|hai|nahi|kya|bhai|yaar|acha|theek|bahut|abhi|kal|aaj|raha|karo|bhi|aur|phir|chahiye|batao|ghar|dost|samajh|lagta|gaya|aaya|karna|wala|sab|koi|mera|tum|aap)\b/i.test(m.text);
+  try{const j=await api('/api/translate',{text:m.text,from:isHindi?'hi':'en',to:isHindi?'en':'hi'});
+   if(j.ok&&j.translated&&translations[m.id]!==j.translated){translations[m.id]=j.translated;renderThread(false)}}
+  catch(e){}
+  _autoTrBusy.delete(m.id)}}
 function renderQuickReplies(c,msgs){const row=$('quickRow');if(!row)return;
  const canPost=c.type!=='channel'||c.adminId===S.me.id;
  const last=[...msgs].reverse().find(m=>!m.unsent);
@@ -1318,7 +1436,7 @@ function renderQuickReplies(c,msgs){const row=$('quickRow');if(!row)return;
   const j=await queueSend({convId:curConv,text:b.dataset.quickReply,vanish});
   if(j.ok)renderThread(true);else toast(j.error||'Send failed')})}
 async function doLogout(){try{await api('/api/logout')}catch(e){}
- localStorage.removeItem('nobiSession');sessionStorage.removeItem('nobiSession');
+ localStorage.removeItem('nobiSession');sessionStorage.removeItem('nobiSession');localStorage.removeItem('nobiCred');
  sessionId=null;S=null;curConv=null;if(es)es.close();$('authPass').value='';setAuthMode('login');show('scr-join');toast('Logged out')}
 function showBlocked(){const list=(S.me.blocked||[]).map(id=>userById(id)).filter(Boolean);
  openSheet('<h3>Blocked people</h3>'+(list.length?list.map(u=>`<div class="row" style="padding:9px 2px"><div class="avwrap" style="width:46px;height:46px"><div class="ring noring" style="width:46px;height:46px"><div class="av">${avInner(u)}</div></div></div><div class="mid"><div class="nm">${esc(u.name)}</div><div class="pv">${u.username?'@'+esc(u.username):''}</div></div><button class="pbtn" style="width:auto;margin:0;padding:9px 16px" data-unblock="${u.id}">Unblock</button></div>`).join('')
@@ -1486,6 +1604,8 @@ $('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
  <button class="act" id="disappearBtn">${icon('clock')}Disappearing messages: ${c.disappearing?(c.disappearing>=604800?'7 days':'24 hours'):'Off'}</button>
  <button class="act" id="lockBtn">${icon('lock')}${isChatLocked(c.id)?'Remove chat lock':'Lock chat with PIN'}</button>
  ${(c.type==='group'||c.type==='channel')?`<button class="act" id="inviteBtn">${icon('link')}Copy invite link</button>`:''}
+ ${(c.type==='group'||c.type==='channel')&&(c.adminId===S.me.id||(c.admins||[]).includes(S.me.id))?`<button class="act" id="announceBtn">${icon('mega')}${c.announcement?'Edit announcement':'Set announcement'}</button>`:''}
+ ${c.type==='group'&&(c.adminId===S.me.id||(c.admins||[]).includes(S.me.id))?`<button class="act" id="slowBtn">${icon('clock')}Slow mode: ${c.slowMode?(c.slowMode>=60?(c.slowMode/60)+' min':c.slowMode+'s'):'Off'}</button>`:''}
  ${c.type==='channel'&&c.adminId!==S.me.id?`<button class="act red" id="unfollowBtn">${icon('logout')}Unfollow channel</button>`:''}
  <div class="sec" style="padding-left:4px">Members</div>
  ${c.type==='group'?`${(c.adminId===S.me.id||(c.admins||[]).includes(S.me.id))?`<button class="act" id="groupAddBtn">${icon('plus')}Add people</button>`:''}<button class="act red" id="groupLeaveBtn">${icon('logout')}Leave group</button>`:''}
@@ -1555,6 +1675,17 @@ $('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
    if(gPhoto!==null)body.photo=gPhoto;
    const j=await api('/api/group-edit',body);
    if(j.ok){closeSheet();toast('Group updated')}else $('geErr').textContent=j.error||'Failed'}};
+ const anb=$('announceBtn');if(anb)anb.onclick=()=>{openSheet(`<h3>Group announcement</h3>
+  <p style="color:var(--muted);font-size:13.5px;line-height:1.5">Pinned at the top of the chat for everyone. Leave empty to remove.</p>
+  <textarea id="annText" maxlength="300" rows="3" placeholder="Announcement for everyone">${esc(c.announcement?c.announcement.text:'')}</textarea>
+  <button class="primary" style="max-width:none" id="annSave">Save announcement</button>`);
+  $('annSave').onclick=async()=>{const j=await api('/api/group-announcement',{convId:curConv,text:$('annText').value.trim()});
+   closeSheet();toast(j.ok?($('annText')?'Announcement saved':'Announcement removed'):(j.error||'Failed'))}};
+ const slb=$('slowBtn');if(slb)slb.onclick=()=>{openSheet('<h3>Slow mode</h3><p style="color:var(--muted);font-size:13.5px;line-height:1.5">Members wait between messages. Admins are not slowed.</p>'
+  +[[0,'Off'],[5,'5 seconds'],[10,'10 seconds'],[30,'30 seconds'],[60,'1 minute'],[300,'5 minutes']].map(([v,l])=>`<button class="act" data-slow="${v}">${icon('clock')}${l}${(c.slowMode||0)===v?' ✓':''}</button>`).join(''));
+  document.querySelectorAll('[data-slow]').forEach(b=>b.onclick=async()=>{
+   const j=await api('/api/group-slowmode',{convId:curConv,seconds:+b.dataset.slow});
+   closeSheet();toast(j.ok?(+b.dataset.slow?'Slow mode on':'Slow mode off'):(j.error||'Failed'))})};
  $('vanishToggle').onclick=()=>{vanish=!vanish;closeSheet();toast(vanish?'Vanish mode ON — messages disappear after seen':'Vanish mode OFF')};
  $('themeBtn').onclick=()=>{const names={default:'Default',sunset:'Sunset',ocean:'Ocean',forest:'Forest',royal:'Royal',rose:'Rose',midnight:'Midnight',peach:'Peach'};
   openSheet('<h3>Chat theme</h3><p style="color:var(--muted);font-size:13px;margin:-6px 0 12px">The theme will show for everyone.</p><div class="theme-grid">'
@@ -1644,7 +1775,34 @@ $('docInput').onchange=()=>{const f=$('docInput').files[0];$('docInput').value='
  reader.readAsDataURL(f)};
 /* photo */
 function pickPhoto(){$('fileInput').click()}
-$('camBtn').onclick=pickPhoto;$('galBtn').onclick=pickPhoto;
+$('galBtn').onclick=pickPhoto;
+$('camBtn').onclick=async()=>{if(!curConv)return;
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){pickPhoto();return}
+ let stream=null,facing='environment';
+ const stop=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null};
+ openSheet(`<h3>Camera</h3><video id="camVideo" autoplay playsinline muted style="width:100%;border-radius:14px;background:#000;max-height:52dvh;object-fit:cover"></video>
+ <div id="camShot" style="display:none"></div>
+ <input type="text" id="camCaption" placeholder="Add a caption" maxlength="2000">
+ <div style="display:flex;gap:8px"><button class="pbtn" style="margin:0" id="camFlip">Flip camera</button>
+ <button class="primary" style="max-width:none;margin:0" id="camCapture">Capture</button></div>
+ <button class="pbtn" id="camGallery">Choose from gallery instead</button>`);
+ const start=async()=>{stop();
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});
+   $('camVideo').srcObject=stream}
+  catch(e){toast('Camera permission denied — choose from gallery');stop();closeSheet();pickPhoto()}};
+ $('camGallery').onclick=()=>{stop();closeSheet();pickPhoto()};
+ $('camFlip').onclick=()=>{facing=facing==='environment'?'user':'environment';start()};
+ $('sheetBg').addEventListener('click',function h(e){if(e.target===$('sheetBg')){stop();$('sheetBg').removeEventListener('click',h)}});
+ $('camCapture').onclick=async()=>{const v=$('camVideo');
+  if(!v.videoWidth){toast('Camera is starting, wait a second');return}
+  const max=900,scale=Math.min(1,max/Math.max(v.videoWidth,v.videoHeight));
+  const cv=document.createElement('canvas');cv.width=Math.round(v.videoWidth*scale);cv.height=Math.round(v.videoHeight*scale);
+  cv.getContext('2d').drawImage(v,0,0,cv.width,cv.height);
+  const photo=cv.toDataURL('image/jpeg',0.85);const caption=$('camCaption').value.trim();
+  stop();closeSheet();
+  const j=await api('/api/send',{convId:curConv,photo,text:caption,vanish});
+  if(j.ok){renderThread(true);toast('Photo sent')}else toast(j.error||'Photo send failed')};
+ start()};
 $('fileInput').onchange=async()=>{const files=[...$('fileInput').files].slice(0,10);$('fileInput').value='';
  if(!files.length||!curConv)return;
  if($('fileInput').files.length>10)toast('Maximum 10 photos in one album');
