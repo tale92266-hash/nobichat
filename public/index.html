@@ -643,7 +643,7 @@ function sessionExpired(){if(!sessionId&&!S)return;
  closeSheet();setAuthMode('login');$('authPass').value='';show('scr-join');
  $('joinErr').textContent='Session expired, login again';
  window._sessExpAt=Date.now();toast('Session expired, login again')}
-async function api(p,d={}){const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId,...d})});
+async function api(p,d={}){const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId,device:(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'Device',...d})});
  const j=await r.json().catch(()=>({ok:false}));
  if(r.status===401&&p!=='/api/logout'&&j.error==='invalid session'){sessionExpired();return j}
  if(j.state)applyState(j.state);return j}
@@ -1858,7 +1858,7 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
    const tag=a.closest('.bub')?.querySelector('.hold-tag');if(tag)tag.remove()};
   a.addEventListener('pointerdown',holdOn);a.addEventListener('pointerup',holdOff);
   a.addEventListener('pointerleave',holdOff);a.addEventListener('pointercancel',holdOff)});
- renderQuickReplies(c,msgs);
+ renderQuickReplies(c,msgs);decorateExtra(c,msgs);
  if(document.getElementById('scr-thread').classList.contains('on')){
   const lastM=msgs[msgs.length-1];const key=curConv+':'+(lastM?lastM.id:'');
   if(key!==lastSeenKey){lastSeenKey=key;clearTimeout(window._seenT);
@@ -1943,6 +1943,7 @@ function msgActions(m){const me=m.senderId===S.me.id;
  const pinned=(curConvObj()?.pins||[]).includes(m.id);
  openSheet(`<div class="react-row">${['❤️','😂','😮','😢','😡','👍','🔥'].map(e=>`<button data-react="${e}">${e}</button>`).join('')}<button id="reactMore" aria-label="More reactions">+</button></div>
  <button class="act" id="actReply">${icon('reply')}Reply</button>
+ <button class="act" id="actThread">${icon('chat')}Reply in thread</button>
  <button class="act" id="actStar">${icon('star')}${m.starred?'Unstar':'Star'} message</button>
  <button class="act" id="actForward">${icon('forward')}Forward</button>
  <button class="act" id="actPin">${icon('pin')}${pinned?'Unpin':'Pin'} message</button>
@@ -1978,6 +1979,7 @@ function msgActions(m){const me=m.senderId===S.me.id;
   document.querySelectorAll('[data-remind]').forEach(b=>b.onclick=()=>setRem(Date.now()+ +b.dataset.remind*1000));
   $('remindGo').onclick=()=>{const v=$('remindAt').value;if(!v){toast('Pick a date and time');return}setRem(new Date(v).getTime())}};
  const arp=$('actReport');if(arp)arp.onclick=()=>reportSheet(m.senderId,m.id);
+ $('actThread').onclick=()=>threadSheet(m.id);
  $('actReply').onclick=()=>{replyTo=m;closeSheet();updateReplyBar();$('msgInput').focus()};
  const cp=$('actCopy');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(m.text);toast('Copied')}catch(e){toast(m.text)}closeSheet()};
  const cpt=$('actCopyTime');if(cpt)cpt.onclick=async()=>{
@@ -2027,7 +2029,7 @@ msgInput.addEventListener('input',()=>{autoGrow();renderMentionBar();if(!curConv
  api('/api/typing',{convId:curConv,on:true});clearTimeout(typingTimer);
  typingTimer=setTimeout(()=>api('/api/typing',{convId:curConv,on:false}),1500)});
 msgInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText()}});
-async function sendText(){const text=msgInput.value.trim();if(!text||!curConv)return;$('emojiPanel').classList.remove('on');
+async function sendText(){const text=msgInput.value.trim();if(!text||!curConv)return;if(await handleSlashOrSecret(text))return;$('emojiPanel').classList.remove('on');
  const sendBtn=$('sendBtn');sendBtn.disabled=true;sendBtn.innerHTML='<span class="btn-spin" style="border-color:rgba(127,127,127,.4);border-top-color:var(--accent);margin:0"></span>';
  msgInput.value='';autoGrow();const rt=replyTo;replyTo=null;updateReplyBar();
  const box=$('msgs');const temp=document.createElement('div');temp.className='mrow me';
@@ -2089,6 +2091,12 @@ function chatDetailsSheet(c){if(!c)return;
  ${c.desc?`<p style="color:var(--muted);font-size:13.5px;line-height:1.5;margin:8px 4px">${esc(c.desc)}</p>`:''}
  <button class="act" id="vanishToggle">${icon('eyeoff')}Vanish mode: ${vanish?'ON (tap to turn off)':'OFF (tap to turn on)'}</button>
  <button class="act" id="pollBtn">${icon('poll')}Create poll</button>
+ <button class="act" id="xBoard">${icon('grid')}Shared board (notes, checklist, whiteboard)</button>
+ <button class="act" id="xLiveLoc">${icon('mappin')}Live location</button>
+ <button class="act" id="xWatch">${icon('video')}Watch party</button>
+ <button class="act" id="xRecap">${icon('sparkle')}Chat recap (on-device)</button>
+ <button class="act" id="xStudio">${icon('palette')}Theme studio (only for you)</button>
+ ${c.type==='dm'?`<button class="act" id="xSecret">${icon('lock')}Secret chat + safety number</button>`:''}
  <button class="act" id="themeBtn">${icon('palette')}Chat theme (for everyone)</button>
  <button class="act" id="wallBtn">${icon('palette')}Theme for this person/chat (only for you)</button>
  <button class="act" id="mediaBtn">${icon('grid')}Media, links and docs</button>
@@ -2183,6 +2191,9 @@ function chatDetailsSheet(c){if(!c)return;
   document.querySelectorAll('[data-slow]').forEach(b=>b.onclick=async()=>{
    const j=await api('/api/group-slowmode',{convId:curConv,seconds:+b.dataset.slow});
    closeSheet();toast(j.ok?(+b.dataset.slow?'Slow mode on':'Slow mode off'):(j.error||'Failed'))})};
+ $('xBoard').onclick=boardSheet;$('xLiveLoc').onclick=liveLocSheet;$('xWatch').onclick=watchSheet;
+ $('xRecap').onclick=recapSheet;$('xStudio').onclick=studioSheet;
+ const xs=$('xSecret');if(xs)xs.onclick=()=>secretSheet(c);
  $('vanishToggle').onclick=()=>{vanish=!vanish;closeSheet();toast(vanish?'Vanish mode ON — messages disappear after seen':'Vanish mode OFF')};
  $('themeBtn').onclick=()=>{const names={default:'Default',sunset:'Sunset',ocean:'Ocean',forest:'Forest',royal:'Royal',rose:'Rose',midnight:'Midnight',peach:'Peach'};
   openSheet('<h3>Chat theme</h3><p style="color:var(--muted);font-size:13px;margin:-6px 0 12px">The theme will show for everyone.</p><div class="theme-grid">'
@@ -2259,9 +2270,13 @@ $('attachBtn').onclick=()=>{if(!curConv)return;
  <button id="atLocation">${icon('mappin')}Location</button>
  <button id="atContact">${icon('user')}Contact</button>
  <button id="atSticker">${icon('smile')}Stickers</button>
- <button id="atEffect">${icon('sparkle')}Effects</button><button id="atDoc">${icon('file')}Document</button></div>
+ <button id="atEffect">${icon('sparkle')}Effects</button><button id="atDoc">${icon('file')}Document</button>
+ <button id="atLive">${icon('mappin')}Live location</button><button id="atBoard">${icon('grid')}Board</button>
+ <button id="atWatch">${icon('video')}Watch party</button><button id="atSlash">${icon('chat')}/help commands</button></div>
  <p style="color:var(--muted);font-size:13px;line-height:1.5">Effects play on the other person's screen when your next message arrives.</p>`);
  $('atDoc').onclick=()=>$('docInput').click();
+ $('atLive').onclick=liveLocSheet;$('atBoard').onclick=boardSheet;$('atWatch').onclick=watchSheet;
+ $('atSlash').onclick=()=>{msgInput.value='/help';closeSheet();sendText()};
  $('atLocation').onclick=()=>{if(!navigator.geolocation){toast('Location is not supported in this browser');return}
   toast('Getting your location...');
   navigator.geolocation.getCurrentPosition(async pos=>{closeSheet();
@@ -2632,6 +2647,10 @@ async function handleCallSignal(d){if(!S)return;
   call.pendingIce=[]}
  else if(d.kind==='ice'){if(call.pc&&call.pc.remoteDescription){try{await call.pc.addIceCandidate(d.candidate)}catch(e){}}
   else{(call.pendingIce=call.pendingIce||[]).push(d.candidate)}}
+ else if(d.kind==='screen-offer'&&call.pc){await call.pc.setRemoteDescription(d.sdp);
+  const ans=await call.pc.createAnswer();await call.pc.setLocalDescription(ans);
+  await callSignal('screen-answer',{sdp:call.pc.localDescription});toast(call.peer.name+' is sharing their screen')}
+ else if(d.kind==='screen-answer'&&call.pc){await call.pc.setRemoteDescription(d.sdp)}
  else if(d.kind==='end')endCall(false,'Call ended');
  else if(d.kind==='reject')endCall(false,'Call declined');
  else if(d.kind==='busy')endCall(false,'Busy on another call')}
@@ -2748,6 +2767,372 @@ document.addEventListener('keydown',e=>{
     &&!$('sheetBg').classList.contains('on')){
   unlockedChats.delete(curConv);curConv=null;show('scr-inbox');renderInbox();return}
  if(e.key==='?'&&!typing&&S){e.preventDefault();shortcutsSheet()}});
+
+/* ===== Extra batch: live location, threads, slash, board, smart notif,
+   theme studio, screen share, secret chat, devices, recap, watch party,
+   ephemeral rooms, encrypted export ===== */
+let _liveWatch=null,_liveTimer=null,_threadOf=null;
+const b64e=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function ytId(u){const m=String(u||'').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([A-Za-z0-9_-]{6,20})/);return m?m[1]:null}
+async function handleSlashOrSecret(text){
+ const c=curConvObj();if(!c)return false;
+ if(text.startsWith('/')){
+  const [cmd,...rest]=text.slice(1).split(/\s+/);const arg=rest.join(' ').trim();
+  msgInput.value='';autoGrow();
+  if(cmd==='poll'){const parts=arg.split('|').map(x=>x.trim()).filter(Boolean);
+   if(parts.length<3){toast('Use /poll Question | Option 1 | Option 2');return true}
+   await api('/api/send',{convId:curConv,poll:{question:parts[0],options:parts.slice(1,7)}});renderThread(true);return true}
+  if(cmd==='remind'){const m=arg.match(/^(\d+)(m|h|d)\s+(.+)/i);
+   if(!m){toast('Use /remind 30m Call mom');return true}
+   const ms=+m[1]*(m[2].toLowerCase()==='m'?6e4:m[2].toLowerCase()==='h'?36e5:864e5);
+   const saved=S.convs.find(x=>x.type==='saved');
+   const j=await api('/api/schedule',{convId:saved?saved.id:curConv,text:'Reminder: '+m[3],at:Date.now()+ms});
+   toast(j.ok?'Reminder set':'Reminder failed');return true}
+  if(cmd==='note'){if(!arg){toast('Use /note your note');return true}
+   const j=await api('/api/board',{convId:curConv,action:'note-add',text:arg});
+   toast(j.ok?'Note added to board':'Note failed');return true}
+  if(cmd==='clip'){if(!/^https?:\/\//.test(arg)){toast('Use /clip https://link');return true}
+   await api('/api/send',{convId:curConv,clip:{url:arg,title:arg.replace(/^https?:\/\//,'').slice(0,60)}});
+   renderThread(true);return true}
+  if(cmd==='help'){openSheet('<h3>Slash commands</h3>'+[['/poll Q | A | B','Create a poll'],['/remind 30m text','Reminder (m/h/d)'],['/note text','Add to shared board'],['/clip https://…','Save a clip link']].map(([a,b])=>`<div class="set-row"><span class="kbd">${a}</span><div class="mid" style="margin-left:10px">${b}</div></div>`).join(''));return true}
+  toast('Unknown command — try /help');return true}
+ if(c.secret&&c.type==='dm'){
+  const other=userById(c.members.find(id=>id!==S.me.id));
+  if(!other||!other.e2eePub){toast('Other person has not set up secret chat keys yet — ask them to open Secret chat once');return true}
+  try{const key=await sharedKey(other.e2eePub);const iv=crypto.getRandomValues(new Uint8Array(12));
+   const enc=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(text));
+   msgInput.value='';autoGrow();replyTo=null;updateReplyBar();
+   const j=await api('/api/send',{convId:curConv,secret:{iv:b64e(iv),data:b64e(enc)},threadId:_threadOf});
+   if(j.ok)renderThread(true);else toast(j.error||'Secret send failed');
+  }catch(e){toast('Encryption failed on this device')}
+  return true}
+ return false}
+async function myKeyPair(){
+ let stored=null;try{stored=JSON.parse(localStorage.nobiE2EE||'null')}catch(e){}
+ if(stored&&stored.priv&&stored.pub){
+  const priv=await crypto.subtle.importKey('jwk',stored.priv,{name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);
+  return{priv,pub:stored.pub}}
+ const kp=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);
+ const pub=await crypto.subtle.exportKey('jwk',kp.publicKey);
+ const privJ=await crypto.subtle.exportKey('jwk',kp.privateKey);
+ localStorage.nobiE2EE=JSON.stringify({priv:privJ,pub});
+ return{priv:kp.privateKey,pub}}
+async function ensureE2EE(){try{const{pub}=await myKeyPair();
+ const mine=S&&S.users.find(u=>u.id===S.me.id);
+ if(!mine||!mine.e2eePub||mine.e2eePub.x!==pub.x)await api('/api/e2ee-key',{publicKey:pub});
+ return pub}catch(e){return null}}
+async function sharedKey(otherPub){const{priv}=await myKeyPair();
+ const pub=await crypto.subtle.importKey('jwk',otherPub,{name:'ECDH',namedCurve:'P-256'},false,[]);
+ return crypto.subtle.deriveKey({name:'ECDH',public:pub},priv,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function safetyNumber(other){const pub=await ensureE2EE();
+ if(!pub||!other.e2eePub)return'Not available yet — both people must open Secret chat once.';
+ const a=pub.x+pub.y,b=other.e2eePub.x+other.e2eePub.y;
+ const joined=[a,b].sort().join('|');
+ const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(joined));
+ const digits=[...new Uint8Array(h)].map(x=>String(x%100).padStart(2,'0')).join('');
+ return digits.slice(0,60).replace(/(\d{5})(?=\d)/g,'$1 ')}
+async function secretSheet(c){const other=c.type==='dm'?userById(c.members.find(id=>id!==S.me.id)):null;
+ await ensureE2EE();const sn=other?await safetyNumber(other):'';
+ openSheet(`<h3>Secret chat</h3>
+ <p style="color:var(--muted);font-size:13.5px;line-height:1.6">When ON, new text messages are encrypted on this device with AES-GCM. The server only stores ciphertext. Honest limit: who you chat with and when is still visible to the server, and photos/voice are not encrypted yet.</p>
+ <button class="act" id="secToggle">${icon('lock')}Secret chat: ${c.secret?'ON (tap to turn off)':'OFF (tap to turn on)'}</button>
+ ${other?`<div class="sec" style="padding-left:2px">Safety number with ${esc(other.name)}</div>
+ <p style="font-family:monospace;font-size:13px;line-height:1.7;word-break:break-all">${esc(sn)}</p>
+ <p style="color:var(--muted);font-size:12.5px">Compare this number with ${esc(other.name)} on a call or in person. If it matches on both phones, nobody swapped keys.</p>`:''}`);
+ $('secToggle').onclick=async()=>{const j=await api('/api/secret-toggle',{convId:curConv,on:!c.secret});
+  closeSheet();toast(j.ok?(j.secret?'Secret chat ON — new texts are encrypted':'Secret chat OFF'):'Failed')}}
+function boardSheet(){const c=curConvObj();if(!c)return;const b=c.board||{notes:[],checklist:[],canvas:''};
+ openSheet(`<h3>Shared board</h3>
+ <div class="sec" style="padding-left:2px">Whiteboard</div>
+ ${b.canvas?`<img src="${b.canvas}" style="width:100%;border-radius:14px;border:1px solid var(--border)" alt="Whiteboard">`:'<div class="empty" style="padding:14px">No drawing yet</div>'}
+ <button class="act" id="bdDraw">${icon('palette')}Draw on whiteboard</button>
+ <div class="sec" style="padding-left:2px">Checklist</div>
+ <div>${(b.checklist||[]).map(it=>`<div class="set-row"><button class="check ${it.done?'on':''}" data-check="${it.id}" aria-label="Toggle task">${it.done?'✓':''}</button><div class="mid" style="${it.done?'text-decoration:line-through;opacity:.6':''}">${esc(it.text)}<small>${esc(it.by||'')}${it.doneBy?' · done by '+esc(it.doneBy):''}</small></div><button class="iconbtn" data-check-del="${it.id}" aria-label="Delete task">${icon('trash')}</button></div>`).join('')||'<div class="empty" style="padding:12px">No tasks yet</div>'}</div>
+ <div style="display:flex;gap:8px"><input type="text" id="bdTask" placeholder="Add a task" style="flex:1"><button class="primary" style="width:auto;margin:0" id="bdTaskGo">Add</button></div>
+ <div class="sec" style="padding-left:2px">Notes</div>
+ <div>${(b.notes||[]).map(n=>`<div class="set-row"><div class="mid" style="white-space:normal">${esc(n.text)}<small>${esc(n.by||'')} · ${fmtTime(n.time)}</small></div><button class="iconbtn" data-note-del="${n.id}" aria-label="Delete note">${icon('trash')}</button></div>`).join('')||'<div class="empty" style="padding:12px">No notes yet</div>'}</div>
+ <div style="display:flex;gap:8px"><input type="text" id="bdNote" placeholder="Add a note" style="flex:1"><button class="primary" style="width:auto;margin:0" id="bdNoteGo">Add</button></div>`);
+ const act=async body=>{const j=await api('/api/board',{convId:curConv,...body});
+  if(j.ok)setTimeout(boardSheet,350);else toast(j.error||'Board update failed')};
+ document.querySelectorAll('[data-check]').forEach(el=>el.onclick=()=>act({action:'check-toggle',id:el.dataset.check}));
+ document.querySelectorAll('[data-check-del]').forEach(el=>el.onclick=()=>act({action:'check-del',id:el.dataset.checkDel}));
+ document.querySelectorAll('[data-note-del]').forEach(el=>el.onclick=()=>act({action:'note-del',id:el.dataset.noteDel}));
+ $('bdTaskGo').onclick=()=>act({action:'check-add',text:$('bdTask').value});
+ $('bdNoteGo').onclick=()=>act({action:'note-add',text:$('bdNote').value});
+ $('bdDraw').onclick=()=>{openSheet(`<h3>Whiteboard</h3>
+  <canvas id="bdCanvas" width="640" height="420" style="width:100%;background:#fff;border-radius:14px;touch-action:none"></canvas>
+  <div style="display:flex;gap:8px;margin-top:10px;align-items:center">
+  ${['#111111','#d62976','#0095f6','#00a884','#fa7e1e'].map(col=>`<button class="accent-dot" data-pen="${col}" style="background:${col}" aria-label="Pen colour"></button>`).join('')}
+  <button class="pbtn" style="flex:1;margin:0" id="bdClear">Clear</button>
+  <button class="primary" style="flex:1;margin:0" id="bdSave">Save to board</button></div>`);
+  const cv=$('bdCanvas'),x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,640,420);
+  x.lineWidth=5;x.lineCap='round';x.strokeStyle='#111111';
+  if(b.canvas){const img=new Image();img.onload=()=>x.drawImage(img,0,0,640,420);img.src=b.canvas}
+  let drawing=false,last=null;
+  const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*640/r.width,(e.clientY-r.top)*420/r.height]};
+  cv.onpointerdown=e=>{drawing=true;last=pos(e);cv.setPointerCapture(e.pointerId)};
+  cv.onpointermove=e=>{if(!drawing)return;const p=pos(e);x.beginPath();x.moveTo(last[0],last[1]);x.lineTo(p[0],p[1]);x.stroke();last=p};
+  cv.onpointerup=()=>drawing=false;
+  document.querySelectorAll('[data-pen]').forEach(el=>el.onclick=()=>x.strokeStyle=el.dataset.pen);
+  $('bdClear').onclick=()=>{x.fillStyle='#fff';x.fillRect(0,0,640,420)};
+  $('bdSave').onclick=async()=>{const j=await api('/api/board',{convId:curConv,action:'canvas',canvas:cv.toDataURL('image/png')});
+   if(j.ok){toast('Whiteboard saved for everyone');setTimeout(boardSheet,350)}else toast(j.error||'Save failed')}}}
+function liveLocSheet(){const c=curConvObj();const mine=c&&c.liveLoc&&c.liveLoc[S.me.id];
+ openSheet(`<h3>Live location</h3>
+ <p style="color:var(--muted);font-size:13.5px;line-height:1.6">Share where you are for a short time. It updates as you move and stops by itself. Only people in this chat can see it.</p>
+ ${mine?`<button class="act red" id="llStop">${icon('mappin')}Stop sharing (ends ${fmtTime(mine.until)})</button>`:
+ [15,60,240].map(m=>`<button class="act" data-ll="${m}">${icon('mappin')}Share for ${m<60?m+' minutes':(m/60)+' hour'+(m>60?'s':'')}</button>`).join('')}`);
+ const stop=$('llStop');if(stop)stop.onclick=async()=>{stopLiveLoc();await api('/api/live-location',{convId:curConv,stop:true});closeSheet();toast('Live location stopped')};
+ document.querySelectorAll('[data-ll]').forEach(el=>el.onclick=()=>{
+  if(!navigator.geolocation){toast('Location is not supported in this browser');return}
+  const mins=+el.dataset.ll;closeSheet();toast('Starting live location...');
+  const push=pos=>api('/api/live-location',{convId:curConv,lat:pos.coords.latitude,lng:pos.coords.longitude,minutes:mins});
+  navigator.geolocation.getCurrentPosition(async pos=>{const j=await push(pos);
+   if(!j.ok){toast('Live location failed');return}
+   toast('Live location on for '+mins+' minutes');
+   stopLiveLoc();
+   _liveWatch=navigator.geolocation.watchPosition(p=>push(p),()=>{},{enableHighAccuracy:true,maximumAge:15000});
+   _liveTimer=setTimeout(async()=>{stopLiveLoc();await api('/api/live-location',{convId:curConv,stop:true});toast('Live location ended')},mins*60000);
+  },()=>toast('Location permission denied — allow location to share'),{enableHighAccuracy:true,timeout:12000})})}
+function stopLiveLoc(){if(_liveWatch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(_liveWatch);_liveWatch=null;clearTimeout(_liveTimer)}
+function watchSheet(){const c=curConvObj();
+ openSheet(`<h3>Watch party</h3>
+ <p style="color:var(--muted);font-size:13.5px;line-height:1.6">Paste a YouTube link. Everyone in this chat sees the same video, and play/pause syncs for all.</p>
+ <input type="text" id="wpUrl" placeholder="YouTube link">
+ <button class="primary" style="max-width:none" id="wpGo">Start watch party</button>
+ ${c&&c.watch?'<button class="pbtn red" id="wpStop">End watch party</button>':''}`);
+ $('wpGo').onclick=async()=>{const id=ytId($('wpUrl').value);
+  if(!id){toast('Paste a valid YouTube link');return}
+  const j=await api('/api/watch',{convId:curConv,videoId:id,playing:true,at:0});
+  closeSheet();if(j.ok)toast('Watch party started');else toast(j.error||'Failed')};
+ const st=$('wpStop');if(st)st.onclick=async()=>{await api('/api/watch',{convId:curConv,stop:true});closeSheet();toast('Watch party ended')}}
+function recapSheet(){const msgs=S.messages.filter(m=>m.convId===curConv&&!m.unsent&&m.text);
+ const recent=msgs.slice(-60);
+ if(!recent.length){toast('No text messages to recap yet');return}
+ const words={};recent.forEach(m=>m.text.toLowerCase().replace(/[^a-z0-9\s]/g,'').split(/\s+/)
+  .filter(w=>w.length>3&&!['this','that','with','have','will','your','from','they','what','when','then','than','just','like','okay'].includes(w))
+  .forEach(w=>words[w]=(words[w]||0)+1));
+ const topics=Object.entries(words).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([w])=>w);
+ const questions=recent.filter(m=>m.text.includes('?')).slice(-5);
+ const links=recent.filter(m=>/https?:\/\//.test(m.text)).slice(-5);
+ const people=[...new Set(recent.map(m=>m.senderName))];
+ const scored=recent.map(m=>({m,score:m.text.split(/\s+/).reduce((a,w)=>a+(words[w.toLowerCase().replace(/[^a-z0-9]/g,'')]||0),0)}))
+  .sort((a,b)=>b.score-a.score).slice(0,5).map(x=>x.m).sort((a,b)=>a.time-b.time);
+ openSheet(`<h3>Chat recap</h3>
+ <p style="color:var(--muted);font-size:12.5px;line-height:1.55">Made on this device from the last ${recent.length} text messages — no external AI, nothing leaves your phone.</p>
+ <div class="sec" style="padding-left:2px">People</div><p>${esc(people.join(', '))}</p>
+ ${topics.length?`<div class="sec" style="padding-left:2px">Main topics</div><p>${topics.map(t=>'<span class="kbd" style="margin-right:6px">'+esc(t)+'</span>').join('')}</p>`:''}
+ <div class="sec" style="padding-left:2px">Key messages</div>
+ ${scored.map(m=>`<div class="set-row"><div class="mid" style="white-space:normal"><b>${esc(m.senderName)}:</b> ${esc(m.text.slice(0,180))}<small>${fmtTime(m.time)}</small></div></div>`).join('')}
+ ${questions.length?`<div class="sec" style="padding-left:2px">Questions asked</div>${questions.map(m=>`<div class="set-row"><div class="mid" style="white-space:normal">${esc(m.senderName)}: ${esc(m.text.slice(0,160))}</div></div>`).join('')}`:''}
+ ${links.length?`<div class="sec" style="padding-left:2px">Links shared</div>${links.map(m=>`<div class="set-row"><div class="mid" style="white-space:normal;word-break:break-all">${esc(m.text.slice(0,180))}</div></div>`).join('')}`:''}`)}
+function studioSheet(){const c=curConvObj();const st=(c&&c.studio)||{gradient:'none',bubble:'rounded',font:'default',accent:''};
+ let sel={...st};
+ openSheet(`<h3>Theme studio</h3><p style="color:var(--muted);font-size:13px">Only you see this look in this chat.</p>
+ <div class="sec" style="padding-left:2px">Gradient</div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">${['none','sunset','ocean','forest','royal','rose','midnight','peach'].map(g=>`<button class="pbtn" style="width:auto;margin:0;padding:8px 14px" data-studio-g="${g}">${g}</button>`).join('')}</div>
+ <div class="sec" style="padding-left:2px">Bubble shape</div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">${['rounded','sharp','pill','soft'].map(g=>`<button class="pbtn" style="width:auto;margin:0;padding:8px 14px" data-studio-b="${g}">${g}</button>`).join('')}</div>
+ <div class="sec" style="padding-left:2px">Font</div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">${['default','serif','mono','rounded'].map(g=>`<button class="pbtn" style="width:auto;margin:0;padding:8px 14px" data-studio-f="${g}">${g}</button>`).join('')}</div>
+ <div class="sec" style="padding-left:2px">Accent colour</div>
+ <input type="color" id="studioAccent" value="${sel.accent||'#d62976'}" style="width:64px;height:44px;border:0;background:none">
+ <button class="primary" style="max-width:none;margin-top:12px" id="studioSave">Apply theme</button>`);
+ const mark=()=>{document.querySelectorAll('[data-studio-g]').forEach(el=>el.style.outline=el.dataset.studioG===sel.gradient?'2px solid var(--accent)':'');
+  document.querySelectorAll('[data-studio-b]').forEach(el=>el.style.outline=el.dataset.studioB===sel.bubble?'2px solid var(--accent)':'');
+  document.querySelectorAll('[data-studio-f]').forEach(el=>el.style.outline=el.dataset.studioF===sel.font?'2px solid var(--accent)':'')};
+ document.querySelectorAll('[data-studio-g]').forEach(el=>el.onclick=()=>{sel.gradient=el.dataset.studioG;mark()});
+ document.querySelectorAll('[data-studio-b]').forEach(el=>el.onclick=()=>{sel.bubble=el.dataset.studioB;mark()});
+ document.querySelectorAll('[data-studio-f]').forEach(el=>el.onclick=()=>{sel.font=el.dataset.studioF;mark()});
+ mark();
+ $('studioSave').onclick=async()=>{sel.accent=$('studioAccent').value;
+  const j=await api('/api/theme-studio',{convId:curConv,...sel});closeSheet();
+  toast(j.ok?'Theme applied to this chat':'Theme failed')}}
+function threadSheet(rootId){const all=S.messages.filter(m=>m.convId===curConv);
+ const root=all.find(m=>m.id===rootId);if(!root)return;
+ const replies=all.filter(m=>m.threadId===rootId);
+ openSheet(`<h3>Thread</h3>
+ <div class="set-row"><div class="mid" style="white-space:normal"><b>${esc(root.senderName)}:</b> ${esc(root.secret?'Secret message':(root.text||'Message'))}<small>${fmtTime(root.time)}</small></div></div>
+ <div id="threadList">${replies.map(m=>`<div class="set-row"><div class="mid" style="white-space:normal"><b>${esc(m.senderName)}:</b> ${esc(m.secret?'Secret message':(m.text||'Message'))}<small>${fmtTime(m.time)}</small></div></div>`).join('')||'<div class="empty" style="padding:14px">No replies in this thread yet</div>'}</div>
+ <div style="display:flex;gap:8px"><input type="text" id="threadInput" placeholder="Reply in thread" style="flex:1">
+ <button class="primary" style="width:auto;margin:0" id="threadGo">Send</button></div>`);
+ $('threadGo').onclick=async()=>{const t=$('threadInput').value.trim();if(!t)return;
+  _threadOf=rootId;
+  const c=curConvObj();
+  if(c&&c.secret){msgInput.value=t;const handled=await handleSlashOrSecret(t);_threadOf=null;
+   if(handled){closeSheet();return}}
+  const j=await api('/api/send',{convId:curConv,text:t,threadId:rootId});_threadOf=null;
+  if(j.ok){closeSheet();renderThread(true)}else toast(j.error||'Send failed')}}
+function smartNotifSheet(){const sn=S.me.smartNotif||{keywords:[],quietStart:'',quietEnd:'',vip:[]};
+ openSheet(`<h3>Smart notifications</h3>
+ <p style="color:var(--muted);font-size:13px;line-height:1.55">Keyword and VIP alerts always come through — even in muted chats and quiet hours.</p>
+ <label class="ep-label">Keyword alerts (comma separated)</label>
+ <input type="text" id="snKw" value="${esc((sn.keywords||[]).join(', '))}" placeholder="urgent, payment, ghar">
+ <label class="ep-label">Quiet hours start</label><input type="time" id="snStart" value="${sn.quietStart||''}">
+ <label class="ep-label">Quiet hours end</label><input type="time" id="snEnd" value="${sn.quietEnd||''}">
+ <div class="sec" style="padding-left:2px">VIP people</div>
+ <div id="snVip">${S.users.filter(u=>u.id!==S.me.id).map(u=>`<div class="set-row"><div class="mid">${esc(u.name)}<small>@${esc(u.username||'')}</small></div><button class="switch ${(sn.vip||[]).includes(u.id)?'on':''}" data-vip="${u.id}" aria-label="VIP toggle"></button></div>`).join('')||'<div class="empty">No people yet</div>'}</div>
+ <button class="primary" style="max-width:none" id="snSave">Save</button>`);
+ const vip=new Set(sn.vip||[]);
+ document.querySelectorAll('[data-vip]').forEach(el=>el.onclick=()=>{const id=el.dataset.vip;
+  vip.has(id)?vip.delete(id):vip.add(id);el.classList.toggle('on',vip.has(id))});
+ $('snSave').onclick=async()=>{const j=await api('/api/smart-notif',{
+   keywords:$('snKw').value.split(',').map(x=>x.trim()).filter(Boolean),
+   quietStart:$('snStart').value,quietEnd:$('snEnd').value,vip:[...vip]});
+  closeSheet();toast(j.ok?'Smart notifications saved':'Save failed')}}
+function devicesSheet(){const devs=S.me.devices||[];
+ openSheet(`<h3>Linked devices</h3>
+ <p style="color:var(--muted);font-size:13px;line-height:1.55">Every signed-in session. Revoke any device you do not recognise. Use QR login on the login screen to link a new device.</p>
+ ${devs.map(d=>`<div class="set-row"><div class="mid">${esc(d.device||'Device')}<small>${d.created?'Linked '+new Date(d.created).toLocaleDateString()+' · ':''}Session ${esc(d.id)}</small></div><button class="pbtn red" style="width:auto;margin:0;padding:8px 14px" data-revoke="${d.id}">Revoke</button></div>`).join('')||'<div class="empty">No sessions found</div>'}`);
+ document.querySelectorAll('[data-revoke]').forEach(el=>el.onclick=async()=>{
+  const j=await api('/api/devices',{revoke:el.dataset.revoke});
+  toast(j.ok?'Device revoked (your current device stays signed in)':'Failed');
+  if(j.ok)setTimeout(devicesSheet,400)})}
+async function encryptedExportSheet(){openSheet(`<h3>Encrypted export</h3>
+ <p style="color:var(--muted);font-size:13.5px;line-height:1.6">Your chats are encrypted on this device with a password you choose (AES-GCM). Keep the password safe — without it the file cannot be opened.</p>
+ <input type="password" id="eePass" placeholder="Export password (min 6 characters)">
+ <button class="primary" style="max-width:none" id="eeGo">Download encrypted export</button>
+ <div class="sec" style="padding-left:2px">Open an encrypted export</div>
+ <input type="file" id="eeFile" accept=".nobienc,.json">
+ <input type="password" id="eePass2" placeholder="Export password">
+ <button class="pbtn" id="eeOpen">Decrypt and view</button><div id="eeOut"></div>`);
+ const derive=async(pw,salt)=>{const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:150000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])};
+ $('eeGo').onclick=async()=>{const pw=$('eePass').value;
+  if(pw.length<6){toast('Password must be at least 6 characters');return}
+  const j=await api('/api/export',{format:'json'});
+  if(!j.ok){toast('Export failed');return}
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const key=await derive(pw,salt);
+  const enc=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(j.content));
+  const blob=new Blob([JSON.stringify({app:'nobichat-encrypted-export',salt:b64e(salt),iv:b64e(iv),data:b64e(enc)})],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='nobichat-encrypted-export.nobienc';a.click();
+  toast('Encrypted export downloaded')};
+ $('eeOpen').onclick=async()=>{const f=$('eeFile').files[0];
+  if(!f){toast('Choose the .nobienc file first');return}
+  try{const o=JSON.parse(await f.text());
+   const key=await derive($('eePass2').value,b64d(o.salt));
+   const dec=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(o.iv)},key,b64d(o.data));
+   const text=new TextDecoder().decode(dec);
+   $('eeOut').innerHTML='<pre style="white-space:pre-wrap;word-break:break-word;font-size:12px;max-height:300px;overflow:auto">'+esc(text.slice(0,20000))+'</pre>';
+  }catch(e){toast('Wrong password or damaged file')}}}
+function ephemeralSheet(){const others=S.users.filter(u=>u.id!==S.me.id);const sel=new Set();
+ openSheet(`<h3>Temporary room</h3>
+ <p style="color:var(--muted);font-size:13px;line-height:1.55">The room and its messages delete themselves when time ends.</p>
+ <input type="text" id="ephName" placeholder="Room name" maxlength="40">
+ <select id="ephMins" style="width:100%;padding:12px;border-radius:11px;background:var(--surface);color:var(--text);border:1px solid var(--border2);margin:8px 0">
+ <option value="60">1 hour</option><option value="1440" selected>24 hours</option><option value="10080">7 days</option></select>
+ <div id="ephList">${others.map(u=>`<div class="row" style="padding:8px 2px" data-eph="${u.id}"><div class="mid"><div class="nm">${esc(u.name)}</div><div class="pv">@${esc(u.username||'')}</div></div><div class="check"></div></div>`).join('')||'<div class="empty">No people yet</div>'}</div>
+ <button class="primary" style="max-width:none" id="ephGo">Create temporary room</button>`);
+ document.querySelectorAll('[data-eph]').forEach(el=>el.onclick=()=>{const id=el.dataset.eph;
+  sel.has(id)?sel.delete(id):sel.add(id);
+  const chk=el.querySelector('.check');chk.classList.toggle('on',sel.has(id));chk.textContent=sel.has(id)?'✓':''});
+ $('ephGo').onclick=async()=>{const j=await api('/api/ephemeral-room',{name:$('ephName').value,memberIds:[...sel],minutes:+$('ephMins').value});
+  if(j.ok){closeSheet();openConv(j.convId);toast('Temporary room created')}else toast(j.error||'Failed')}}
+function decorateExtra(c,msgs){
+ try{
+  const box=$('msgs');if(!box)return;
+  // studio look
+  const st=c.studio;
+  if(st){const grads={sunset:'linear-gradient(160deg,#3b1d5a,#d62976)',ocean:'linear-gradient(160deg,#062a4a,#0095f6)',forest:'linear-gradient(160deg,#0b2e1f,#00a884)',royal:'linear-gradient(160deg,#1b1040,#7c3aed)',rose:'linear-gradient(160deg,#3a0d24,#ff5c8a)',midnight:'linear-gradient(160deg,#05070f,#1c2a4a)',peach:'linear-gradient(160deg,#4a2410,#fa7e1e)'};
+   if(grads[st.gradient])$('wallBg').style.background=grads[st.gradient];
+   const fonts={serif:'Georgia,serif',mono:'ui-monospace,monospace',rounded:'ui-rounded,system-ui,sans-serif'};
+   box.style.fontFamily=fonts[st.font]||'';
+   box.querySelectorAll('.bub').forEach(b=>{b.style.borderRadius=st.bubble==='sharp'?'6px':st.bubble==='pill'?'26px':st.bubble==='soft'?'22px 22px 22px 8px':'';
+    if(st.accent&&b.closest('.mrow')&&b.closest('.mrow').classList.contains('me'))b.style.background=st.accent})}
+  // banners: live location / watch / expiry / secret
+  let bar=document.getElementById('extraBar');
+  if(!bar){bar=document.createElement('div');bar.id='extraBar';
+   bar.style.cssText='flex:none;padding:8px 12px;font-size:13px;border-bottom:1px solid var(--border);display:none';
+   const msgsEl=$('msgs');msgsEl.parentNode.insertBefore(bar,msgsEl)}
+  const parts=[];
+  const ll=Object.entries(c.liveLoc||{});
+  ll.forEach(([uid,v])=>{parts.push(`${esc(v.name)} is sharing live location until ${fmtTime(v.until)} · <a href="https://www.google.com/maps?q=${v.lat},${v.lng}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:700">Open map</a>`)});
+  if(c.expiresAt)parts.push('Temporary room — deletes itself '+new Date(c.expiresAt).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}));
+  if(c.secret)parts.push('Secret chat ON — new texts are end-to-end encrypted');
+  if(c.watch){const w=c.watch;const elapsed=w.playing?(Date.now()-w.updated)/1000:0;
+   const startAt=Math.max(0,Math.floor(w.at+elapsed));
+   parts.push(`Watch party by ${esc(w.by)} · ${w.playing?'Playing':'Paused'} at ${startAt}s
+    <div style="margin-top:8px"><iframe title="Watch party video" style="width:100%;aspect-ratio:16/9;border:0;border-radius:12px" allow="autoplay; encrypted-media" allowfullscreen src="https://www.youtube.com/embed/${w.videoId}?start=${startAt}&autoplay=${w.playing?1:0}&mute=${w.playing?1:0}"></iframe></div>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="pbtn" style="flex:1;margin:0" id="wpPlay">Play for all</button><button class="pbtn" style="flex:1;margin:0" id="wpPause">Pause for all</button><button class="pbtn red" style="flex:1;margin:0" id="wpEnd">End</button></div>`)}
+  if(parts.length){bar.innerHTML=parts.join('<br>');bar.style.display='block'}else{bar.innerHTML='';bar.style.display='none'}
+  const wpPlay=$('wpPlay'),wpPause=$('wpPause'),wpEnd=$('wpEnd');
+  if(wpPlay)wpPlay.onclick=()=>api('/api/watch',{convId:curConv,videoId:c.watch.videoId,playing:true,at:c.watch.at});
+  if(wpPause)wpPause.onclick=()=>api('/api/watch',{convId:curConv,videoId:c.watch.videoId,playing:false,at:c.watch.at+(c.watch.playing?(Date.now()-c.watch.updated)/1000:0)});
+  if(wpEnd)wpEnd.onclick=()=>api('/api/watch',{convId:curConv,stop:true});
+  // secret + clip + thread decoration
+  msgs.forEach(m=>{
+   const el=box.querySelector(`[data-msg="${m.id}"]`);if(!el)return;
+   if(m.clip&&!el.querySelector('.clip-card')){
+    const a=document.createElement('a');a.className='link-card clip-card';a.href=m.clip.url;a.target='_blank';a.rel='noopener';
+    a.innerHTML='<b>'+esc(m.clip.title)+'</b><small>Saved clip · tap to open</small>';el.appendChild(a)}
+   const replies=msgs.filter(x=>x.threadId===m.id).length;
+   if(replies&&!el.querySelector('.thread-tag')){
+    const t=document.createElement('button');t.className='thread-tag';
+    t.style.cssText='display:block;margin-top:6px;background:none;border:0;color:var(--accent);font-weight:700;cursor:pointer;padding:0';
+    t.textContent=replies+' repl'+(replies===1?'y':'ies')+' in thread';
+    t.onclick=e=>{e.stopPropagation();threadSheet(m.id)};el.appendChild(t)}
+   if(m.threadId&&!el.querySelector('.thread-in')){
+    const t=document.createElement('div');t.className='thread-in edited';t.textContent='In thread';el.appendChild(t)}
+   if(m.secret&&!el.dataset.decrypted){el.dataset.decrypted='1';
+    const span=document.createElement('span');span.textContent='Secret message…';el.prepend(span);
+    (async()=>{try{const otherId=m.senderId===S.me.id?c.members.find(id=>id!==S.me.id):m.senderId;
+      const other=userById(otherId);if(!other||!other.e2eePub)throw 0;
+      const key=await sharedKey(other.e2eePub);
+      const dec=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(m.secret.iv)},key,b64d(m.secret.data));
+      span.textContent=new TextDecoder().decode(dec);
+     }catch(e){span.textContent='Secret message (cannot decrypt on this device)'}})()}
+  });
+  // smarter quick replies (Hinglish + context)
+  const last=[...msgs].reverse().find(m=>!m.unsent&&m.senderId!==S.me.id);
+  const row=$('quickRow');
+  if(last&&row&&row.classList.contains('on')){
+   const t=(last.text||'').toLowerCase();let sug=null;
+   if(/kahan|kaha|where/.test(t))sug=['Ghar par hoon','Bahar hoon, location bhejta hoon','Raste me hoon'];
+   else if(/kab|when|kitne baje/.test(t))sug=['Thodi der me','Kal pakka','Time bata deta hoon'];
+   else if(/khana|kha liya|dinner|lunch/.test(t))sug=['Haan kha liya','Abhi kha raha hoon','Tumne khaya?'];
+   else if(/sorry|maaf/.test(t))sug=['Koi baat nahi','Theek hai, tension mat lo','Hota hai'];
+   else if(/miss/.test(t))sug=['Miss you too','Jaldi milte hain','Call karte hain'];
+   else if(/paisa|payment|paise/.test(t))sug=['Bhej deta hoon','Screenshot bhejta hoon','Kal kar deta hoon'];
+   if(sug){row.innerHTML=sug.map(x=>`<button data-quick-reply="${esc(x)}">${esc(x)}</button>`).join('');
+    row.querySelectorAll('[data-quick-reply]').forEach(b=>b.onclick=async()=>{
+     row.classList.remove('on');
+     const j=await queueSend({convId:curConv,text:b.dataset.quickReply,vanish});
+     if(j.ok)renderThread(true);else toast(j.error||'Send failed')})}}
+ }catch(e){}}
+function extraSettingsRows(){
+ const sc=document.querySelector('#scr-settings .scroll');if(!sc||document.getElementById('extraSettings'))return;
+ const div=document.createElement('div');div.id='extraSettings';
+ div.innerHTML=`<div class="sec">More</div>
+ <div class="set-row" id="xSmartNotif" style="cursor:pointer"><span>${icon('bell')}</span><div class="mid">Smart notifications<small>Keyword alerts, quiet hours, VIP people</small></div></div>
+ <div class="set-row" id="xDevices" style="cursor:pointer"><span>${icon('shield')}</span><div class="mid">Linked devices<small>See and revoke signed-in sessions</small></div></div>
+ <div class="set-row" id="xEncExport" style="cursor:pointer"><span>${icon('lock')}</span><div class="mid">Encrypted export<small>Password-protected chat backup file</small></div></div>
+ <div class="set-row" id="xEphemeral" style="cursor:pointer"><span>${icon('clock')}</span><div class="mid">Temporary room<small>Auto-deletes when time ends</small></div></div>`;
+ sc.appendChild(div);
+ $('xSmartNotif').onclick=smartNotifSheet;
+ $('xDevices').onclick=devicesSheet;
+ $('xEncExport').onclick=encryptedExportSheet;
+ $('xEphemeral').onclick=ephemeralSheet}
+setInterval(()=>{if(S){extraSettingsRows()}},1500);
+/* screen share in video call */
+(function(){const btns=document.querySelector('.call-btns');if(!btns||document.getElementById('callShareBtn'))return;
+ const b=document.createElement('button');b.className='call-btn';b.id='callShareBtn';
+ b.title='Share screen';b.setAttribute('aria-label','Share screen');b.innerHTML=icon('video');
+ btns.insertBefore(b,$('callEndBtn'));
+ b.onclick=async()=>{if(!call||!call.pc){toast('Start a call first');return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){toast('Screen share is not supported in this browser');return}
+  try{const disp=await navigator.mediaDevices.getDisplayMedia({video:true});
+   const track=disp.getVideoTracks()[0];
+   const sender=call.pc.getSenders().find(s=>s.track&&s.track.kind==='video');
+   if(sender)await sender.replaceTrack(track);
+   else{call.pc.addTrack(track,disp)}
+   call.screenStream=disp;$('callLocalVideo').srcObject=disp;
+   track.onended=()=>{toast('Screen share stopped')};
+   const offer=await call.pc.createOffer();await call.pc.setLocalDescription(offer);
+   await callSignal('screen-offer',{sdp:call.pc.localDescription});
+   toast('Sharing your screen');
+  }catch(e){toast('Screen share cancelled or not allowed')}}})();
 
 </script>
 </body></html>

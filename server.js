@@ -17,7 +17,7 @@ const GH_PATH=process.env.GITHUB_BACKUP_PATH||'nobichat-backup.json';
 const BACKUP_PASS=process.env.BACKUP_PASSPHRASE||'';
 const backupStatus={githubConfigured:!!(GH_TOKEN&&BACKUP_PASS),needsPassphrase:!!(GH_TOKEN&&!BACKUP_PASS),lastBackupAt:0,lastRestoreAt:0,error:''};
 let _ghT=null,_ghBusy=false,_ghSha=null;
-function userRow(u){return{id:u.id,name:u.name,username:u.username||'',joinUser:!u.username,salt:u.salt,hash:u.hash,note:u.note||'',noteAt:u.noteAt||0,bio:u.bio||'',link:u.link||'',avatar:u.avatar||'',blocked:u.blocked||[],privacy:u.privacy||{online:true,seen:true,dm:'everyone'},accent:u.accent||'',wallpaper:u.wallpaper||'',starred:u.starred||[],closeFriends:u.closeFriends||[],profileVisitors:u.profileVisitors||[],following:u.following||[],verified:!!u.verified,fontSize:u.fontSize||'default',bubbleStyle:u.bubbleStyle||'rounded',notifReadAt:u.notifReadAt||0,contacts:u.contacts||[],broadcastLists:u.broadcastLists||[],backupAuto:!!u.backupAuto,lastBackupAt:u.lastBackupAt||0,twoStep:u.twoStep||null,recovery:u.recovery||null,autoArchiveDays:+u.autoArchiveDays||0,mediaAutoDownload:u.mediaAutoDownload!==false,wallpaperBlur:Math.max(0,Math.min(24,+u.wallpaperBlur||0)),pushSubs:Array.isArray(u.pushSubs)?u.pushSubs.slice(-10):[]}}
+function userRow(u){return{id:u.id,name:u.name,username:u.username||'',joinUser:!u.username,salt:u.salt,hash:u.hash,note:u.note||'',noteAt:u.noteAt||0,bio:u.bio||'',link:u.link||'',avatar:u.avatar||'',blocked:u.blocked||[],privacy:u.privacy||{online:true,seen:true,dm:'everyone'},accent:u.accent||'',wallpaper:u.wallpaper||'',starred:u.starred||[],closeFriends:u.closeFriends||[],profileVisitors:u.profileVisitors||[],following:u.following||[],verified:!!u.verified,fontSize:u.fontSize||'default',bubbleStyle:u.bubbleStyle||'rounded',notifReadAt:u.notifReadAt||0,contacts:u.contacts||[],broadcastLists:u.broadcastLists||[],backupAuto:!!u.backupAuto,lastBackupAt:u.lastBackupAt||0,twoStep:u.twoStep||null,recovery:u.recovery||null,autoArchiveDays:+u.autoArchiveDays||0,mediaAutoDownload:u.mediaAutoDownload!==false,wallpaperBlur:Math.max(0,Math.min(24,+u.wallpaperBlur||0)),pushSubs:Array.isArray(u.pushSubs)?u.pushSubs.slice(-10):[],smartNotif:u.smartNotif||null,e2eePub:u.e2eePub||null}}
 function snapshotObj(){return{v:1,at:Date.now(),users:[...users.values()].map(userRow),
  sessions:[...sessions.entries()].map(([tok,v])=>({tok,userId:typeof v==='string'?v:v.userId,exp:typeof v==='string'?Date.now()+SESSION_TTL:v.exp})).filter(x=>x.exp>Date.now()),
  data:{msgs:msgs.slice(-2000),stories:stories.filter(x=>Date.now()-x.time<864e5),posts:posts.slice(-500),notifications:notifications.slice(-2000),calls:calls.slice(-1000),reports:reports.slice(-1000),convs:[...convs.values()],reactions:[...reactions.entries()],reads:[...reads.entries()]},
@@ -85,7 +85,7 @@ const SESSION_TTL=30*864e5;
 function saveSessions(){try{fs.writeFileSync(SESSIONS_FILE,JSON.stringify([...sessions.entries()]
  .map(([tok,v])=>({tok,userId:typeof v==='string'?v:v.userId,exp:typeof v==='string'?Date.now()+SESSION_TTL:v.exp}))
  .filter(x=>x.exp>Date.now())))}catch{}}
-function newSession(userId){const tok=uid();sessions.set(tok,{userId,exp:Date.now()+SESSION_TTL});saveSessions();return tok}
+function newSession(userId,device){const tok=uid();sessions.set(tok,{userId,exp:Date.now()+SESSION_TTL,device:String(device||'This device').slice(0,80),created:Date.now(),lastSeen:Date.now()});saveSessions();return tok}
 function saveUsers(){try{fs.writeFileSync(USERS_FILE,JSON.stringify([...users.values()].map(userRow)));scheduleGithubBackup()}catch{}}
 try{const savedU=JSON.parse(fs.readFileSync(USERS_FILE,'utf8'));
  if(Array.isArray(savedU))for(const u of savedU)if(u&&u.id&&u.name){users.set(u.id,{...u,lastSeen:0});convs.get('room').members.push(u.id)}}catch{}
@@ -159,7 +159,7 @@ try{const saved=JSON.parse(fs.readFileSync(SCHED_FILE,'utf8'));
  if(Array.isArray(saved))for(const x of saved)if(x&&x.at>Date.now()-864e5)scheduled.push(x)}catch{}
 function pubUser(u,viewerId){const priv=u.privacy||{online:true,seen:true};const hideOnline=priv.online===false&&viewerId!==u.id;
  const followers=[...users.values()].filter(x=>(x.following||[]).includes(u.id)).length;
- return{id:u.id,name:u.name,username:u.username||'',bio:u.bio||'',link:u.link||'',avatar:u.avatar||'',verified:!!u.verified,followers,following:(u.following||[]).length,isFollowing:viewerId?((users.get(viewerId)?.following||[]).includes(u.id)):false,posts:posts.filter(x=>x.userId===u.id).length,note:(u.note&&Date.now()-u.noteAt<864e5)?u.note:'',active:hideOnline?false:Date.now()-u.lastSeen<120000,lastSeen:hideOnline?0:u.lastSeen}}
+ return{id:u.id,name:u.name,username:u.username||'',bio:u.bio||'',link:u.link||'',avatar:u.avatar||'',verified:!!u.verified,followers,following:(u.following||[]).length,isFollowing:viewerId?((users.get(viewerId)?.following||[]).includes(u.id)):false,posts:posts.filter(x=>x.userId===u.id).length,note:(u.note&&Date.now()-u.noteAt<864e5)?u.note:'',e2eePub:u.e2eePub||null,active:hideOnline?false:Date.now()-u.lastSeen<120000,lastSeen:hideOnline?0:u.lastSeen}}
 function notify(toId,type,fromId,text,extra={}){if(!toId||toId===fromId||!users.has(toId))return;
  notifications.push({id:uid(),toId,type,fromId,text:String(text||'').slice(0,160),convId:extra.convId||null,msgId:extra.msgId||null,postId:extra.postId||null,time:Date.now()});
  if(notifications.length>3000)notifications.splice(0,notifications.length-3000)}
@@ -169,7 +169,7 @@ function convView(c,meId){const ms=msgs.filter(m=>m.convId===c.id&&!m.deleted);c
  let name=c.name;if(c.type==='dm'){const o=c.members.find(id=>id!==meId);name=users.get(o)?.name||'Chat'}
  const pf=(c.prefs||{})[meId]||{};const mentionUnread=ms.filter(m=>m.senderId!==meId&&m.time>rd&&(m.mentions||[]).includes(meId)).length;
  const upd=last?last.time:c.created;const meU=users.get(meId);const autoArch=!!(meU&&+meU.autoArchiveDays>0&&!pf.pin&&!pf.fav&&unread===0&&Date.now()-upd>+meU.autoArchiveDays*864e5);
- return{id:c.id,type:c.type,name:c.type==='saved'?'Saved messages':name,photo:c.photo||'',members:c.members,unread,mentionUnread,typing:typ,theme:c.theme||'default',wallpaper:pf.wallpaper||'',pins:c.pins||[],adminId:c.adminId||null,disappearing:c.disappearing||0,inviteCode:(c.type==='group'||c.type==='channel')?(c.inviteCode||null):null,followers:c.type==='channel'?c.members.length:undefined,desc:c.desc||'',pinnedChat:!!pf.pin,pinOrder:+pf.pinOrder||0,muted:!!pf.mute,personalTheme:pf.personalTheme||'',admins:[...new Set([c.adminId,...(c.admins||[])].filter(Boolean))],mutedMembers:c.mutedMembers||[],announcement:c.announcement||null,slowMode:c.slowMode||0,slowWait:(()=>{if(!c.slowMode||c.adminId===meId||(c.admins||[]).includes(meId))return 0;const mine=msgs.filter(m=>m.convId===c.id&&m.senderId===meId&&!m.deleted);const last=mine[mine.length-1];return last?Math.max(0,Math.ceil((last.time+c.slowMode*1000-Date.now())/1000)):0})(),readAt:rd,wallpaperBlur:Math.max(0,Math.min(24,+pf.wallpaperBlur||0)),archived:!!pf.archive||autoArch,autoArchived:autoArch&&!pf.archive,favourite:!!pf.fav,last:last?{text:last.unsent?'Message unsent':last.file?'Document':last.viewOnce?'View once photo':last.location?'Location':last.contact?'Contact card':last.sticker?'Sticker':last.heart?'Heart':last.poll?'Poll':last.voice?'Voice note':(last.photos&&last.photos.length)?last.photos.length+' photos':last.photo?'Photo':last.text,time:last.time,senderId:last.senderId}:null,updated:upd}}
+ return{id:c.id,type:c.type,name:c.type==='saved'?'Saved messages':name,photo:c.photo||'',members:c.members,unread,mentionUnread,typing:typ,theme:c.theme||'default',wallpaper:pf.wallpaper||'',pins:c.pins||[],adminId:c.adminId||null,disappearing:c.disappearing||0,inviteCode:(c.type==='group'||c.type==='channel')?(c.inviteCode||null):null,followers:c.type==='channel'?c.members.length:undefined,desc:c.desc||'',pinnedChat:!!pf.pin,pinOrder:+pf.pinOrder||0,muted:!!pf.mute,personalTheme:pf.personalTheme||'',admins:[...new Set([c.adminId,...(c.admins||[])].filter(Boolean))],mutedMembers:c.mutedMembers||[],announcement:c.announcement||null,slowMode:c.slowMode||0,slowWait:(()=>{if(!c.slowMode||c.adminId===meId||(c.admins||[]).includes(meId))return 0;const mine=msgs.filter(m=>m.convId===c.id&&m.senderId===meId&&!m.deleted);const last=mine[mine.length-1];return last?Math.max(0,Math.ceil((last.time+c.slowMode*1000-Date.now())/1000)):0})(),readAt:rd,wallpaperBlur:Math.max(0,Math.min(24,+pf.wallpaperBlur||0)),archived:!!pf.archive||autoArch,autoArchived:autoArch&&!pf.archive,favourite:!!pf.fav,studio:pf.studio||null,board:c.board||{notes:[],checklist:[],canvas:''},liveLoc:Object.fromEntries(Object.entries(c.liveLoc||{}).filter(([,v])=>v.until>Date.now())),watch:c.watch||null,expiresAt:c.expiresAt||0,secret:!!c.secret,last:last?{text:last.unsent?'Message unsent':last.file?'Document':last.viewOnce?'View once photo':last.location?'Location':last.contact?'Contact card':last.sticker?'Sticker':last.heart?'Heart':last.poll?'Poll':last.voice?'Voice note':(last.photos&&last.photos.length)?last.photos.length+' photos':last.photo?'Photo':last.text,time:last.time,senderId:last.senderId}:null,updated:upd}}
 function msgView(m,meId){const r=reactions.get(m.id)||{};const counts={};let mine=null;for(const[u,e]of Object.entries(r)){counts[e]=(counts[e]||0)+1;if(u===meId)mine=e}
  const rd=reads.get(m.convId)||{};const seenBy=Object.entries(rd).filter(([u,t])=>u!==m.senderId&&t>=m.time&&(users.get(u)?.privacy?.seen!==false)).map(([u])=>u);
  const conv=convs.get(m.convId);const others=conv?conv.members.filter(u=>u!==m.senderId):[];
@@ -178,9 +178,9 @@ function msgView(m,meId){const r=reactions.get(m.id)||{};const counts={};let min
  return{...m,file:m.file||null,editHistory:m.editHistory||[],photo:vo?null:m.photo,photos:vo?null:(m.photos||null),viewOnce:!!m.viewOnce,viewOnceOpened:!!(m.viewedBy||[]).includes(meId),viewOnceOpenedBy:(m.viewedBy||[]).map(id=>users.get(id)?.name||'Someone'),viewOnceOpenedAt:m.viewedAt||null,senderName:users.get(m.senderId)?.name||'?',senderVerified:!!users.get(m.senderId)?.verified,reactions:counts,myReaction:mine,seenBy,delivered,starred:(users.get(meId)?.starred||[]).includes(m.id),reactionUsers:Object.entries(r).map(([u,e])=>({name:users.get(u)?.name||'?',emoji:e})),reactionSummary:Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([emoji,count])=>({emoji,count,mine:mine===emoji,names:Object.entries(r).filter(([,e])=>e===emoji).map(([u])=>users.get(u)?.name||'?')})),
  poll:m.poll?{question:m.poll.question,anonymous:!!m.poll.anonymous,options:m.poll.options.map(o=>({text:o.text,votes:o.votes.length,mine:o.votes.includes(meId),voters:m.poll.anonymous?undefined:o.votes.map(id=>users.get(id)?.name||'?')}))}:null}}
 function ensureSaved(meId){let c=[...convs.values()].find(c=>c.type==='saved'&&c.members[0]===meId);if(!c){c={id:uid(),type:'saved',name:'Saved messages',members:[meId],created:Date.now(),theme:'default',pins:[]};convs.set(c.id,c)}return c}
-function state(meId){ensureSaved(meId);const myConvs=[...convs.values()].filter(c=>c.members.includes(meId));
+function state(meId){for(const c of [...convs.values()])if(c.expiresAt&&c.expiresAt<Date.now()&&c.id!=='room'){convs.delete(c.id);for(let i=msgs.length-1;i>=0;i--)if(msgs[i].convId===c.id)msgs.splice(i,1)}ensureSaved(meId);const myConvs=[...convs.values()].filter(c=>c.members.includes(meId));
  const meU=users.get(meId);
- return{me:{...pubUser(meU,meId),blocked:meU.blocked||[],privacy:meU.privacy||{online:true,seen:true,dm:'everyone'},accent:meU.accent||'',wallpaper:meU.wallpaper||'',following:meU.following||[],fontSize:meU.fontSize||'default',bubbleStyle:meU.bubbleStyle||'rounded',contacts:meU.contacts||[],broadcastLists:meU.broadcastLists||[],backupAuto:!!meU.backupAuto,lastBackupAt:meU.lastBackupAt||0,twoStepOn:!!meU.twoStep,hasRecovery:!!meU.recovery,recoveryCreatedAt:meU.recovery?meU.recovery.createdAt||0:0,autoArchiveDays:+meU.autoArchiveDays||0,mediaAutoDownload:meU.mediaAutoDownload!==false,wallpaperBlur:Math.max(0,Math.min(24,+meU.wallpaperBlur||0)),pushDevices:(meU.pushSubs||[]).length,backupStatus:{...backupStatus}},users:[...users.values()].map(u=>pubUser(u,meId)),
+ return{me:{...pubUser(meU,meId),blocked:meU.blocked||[],privacy:meU.privacy||{online:true,seen:true,dm:'everyone'},accent:meU.accent||'',wallpaper:meU.wallpaper||'',following:meU.following||[],fontSize:meU.fontSize||'default',bubbleStyle:meU.bubbleStyle||'rounded',contacts:meU.contacts||[],broadcastLists:meU.broadcastLists||[],backupAuto:!!meU.backupAuto,lastBackupAt:meU.lastBackupAt||0,twoStepOn:!!meU.twoStep,hasRecovery:!!meU.recovery,recoveryCreatedAt:meU.recovery?meU.recovery.createdAt||0:0,autoArchiveDays:+meU.autoArchiveDays||0,mediaAutoDownload:meU.mediaAutoDownload!==false,wallpaperBlur:Math.max(0,Math.min(24,+meU.wallpaperBlur||0)),pushDevices:(meU.pushSubs||[]).length,smartNotif:meU.smartNotif||{keywords:[],quietStart:'',quietEnd:'',vip:[]},devices:[...sessions.entries()].filter(([,v])=>(typeof v==='string'?v:v.userId)===meId).map(([tok,v])=>({id:tok.slice(0,8),device:v.device||'Device',created:v.created||0,lastSeen:v.lastSeen||0})),backupStatus:{...backupStatus}},users:[...users.values()].map(u=>pubUser(u,meId)),
  myPhotos:msgs.filter(m=>m.senderId===meId&&(m.photo||(m.photos&&m.photos.length))&&!m.deleted&&!m.unsent&&!m.viewOnce).slice(-60).reverse().flatMap(m=>(m.photos&&m.photos.length?m.photos:[m.photo]).map((photo,i)=>({id:m.id+'-'+i,photo,time:m.time,convId:m.convId}))),
  convs:myConvs.map(c=>convView(c,meId)).sort((a,b)=>b.updated-a.updated),
  messages:(()=>{const all=msgs.filter(m=>!m.deleted&&myConvs.some(c=>c.id===m.convId));
@@ -279,8 +279,15 @@ function sendWebPush(conv,m,sender){
   for(const id of conv.members){
    if(id===sender.id)continue;
    const u=users.get(id);if(!u||!(u.pushSubs||[]).length)continue;
-   const pref=(conv.prefs||{})[id]||{};
-   if(pref.mute&&!(m.mentions||[]).includes(id))continue;
+   const pref=(conv.prefs||{})[id]||{};const sn=u.smartNotif||{};
+   const kw=(sn.keywords||[]).some(k=>k&&(m.text||'').toLowerCase().includes(k.toLowerCase()));
+   const vip=(sn.vip||[]).includes(sender.id);
+   if(pref.mute&&!(m.mentions||[]).includes(id)&&!kw&&!vip)continue;
+   if(sn.quietStart&&sn.quietEnd&&!kw&&!vip&&!(m.mentions||[]).includes(id)){
+    const now=new Date();const cur=now.getHours()*60+now.getMinutes();
+    const [sh,sm]=sn.quietStart.split(':').map(Number),[eh,em]=sn.quietEnd.split(':').map(Number);
+    const st=sh*60+sm,en=eh*60+em;const quiet=st<=en?(cur>=st&&cur<en):(cur>=st||cur<en);
+    if(quiet)continue}
    const payload={title:(conv.type==='group'||conv.type==='room'?conv.name+' · ':'')+sender.name,
     body,convId:conv.id,msgId:m.id,url:'/'};
    for(const sub of u.pushSubs)sendOnePush(id,sub,payload)}
@@ -309,7 +316,7 @@ const server=http.createServer((req,res)=>{
     const user={id:uid(),name,username,salt,hash:hashPw(pw,salt),note:'',noteAt:0,lastSeen:Date.now()};
     const rec=makeRecoveryKey(user,pw);
     users.set(user.id,user);convs.get('room').members.push(user.id);saveUsers();
-    const tok=newSession(user.id);pushAll();return json(200,{ok:true,sessionId:tok,recoveryCode:rec.code,recoveryKey:rec.key,state:state(user.id)})}
+    const tok=newSession(user.id,d.device);pushAll();return json(200,{ok:true,sessionId:tok,recoveryCode:rec.code,recoveryKey:rec.key,state:state(user.id)})}
    const user=[...users.values()].find(u=>u.username===username);
    if(!user||!user.hash)return json(401,{ok:false,error:'No account with that username'});
    const calc=Buffer.from(hashPw(pw,user.salt),'hex'),real=Buffer.from(user.hash,'hex');
@@ -319,7 +326,7 @@ const server=http.createServer((req,res)=>{
     const pc=Buffer.from(hashPw(pin,user.twoStep.salt),'hex'),pr=Buffer.from(user.twoStep.hash,'hex');
     if(pc.length!==pr.length||!crypto.timingSafeEqual(pc,pr))return json(401,{ok:false,needPin:true,error:'Wrong 2-step PIN'})}
    user.lastSeen=Date.now();if(!convs.get('room').members.includes(user.id))convs.get('room').members.push(user.id);
-   const tok=newSession(user.id);pushAll();return json(200,{ok:true,sessionId:tok,state:state(user.id)})}
+   const tok=newSession(user.id,d.device);pushAll();return json(200,{ok:true,sessionId:tok,state:state(user.id)})}
   if(p==='/api/join'){const name=String(d.name||'').trim().slice(0,30);if(!name)return json(400,{ok:false,error:'Name required'});
    if([...users.values()].some(u=>u.name.toLowerCase()===name.toLowerCase()))return json(409,{ok:false,error:'Name already taken, choose another'});
    const user={id:uid(),name,note:'',noteAt:0,lastSeen:Date.now()};users.set(user.id,user);saveUsers();sessions.set(user.id,{userId:user.id,exp:Date.now()+SESSION_TTL});saveSessions();
@@ -363,7 +370,7 @@ const server=http.createServer((req,res)=>{
     newRec=makeRecoveryKey(user,newPw);saveUsers()}
    user.lastSeen=Date.now();
    if(!convs.get('room').members.includes(user.id))convs.get('room').members.push(user.id);
-   const tok=newSession(user.id);pushAll();
+   const tok=newSession(user.id,d.device);pushAll();
    return json(200,{ok:true,sessionId:tok,recovered:true,recreated:!existed,
     recoveryCode:newRec?newRec.code:undefined,recoveryKey:newRec?newRec.key:(payload?String(d.key):undefined),
     deviceCred:{username:user.username,name:user.name,password:newPw||(payload?String(payload.password):'')},
@@ -376,7 +383,7 @@ const server=http.createServer((req,res)=>{
    const q=entry[1];
    if(p==='/api/qr-info')return json(200,{ok:true,code:q.code,created:q.created,status:q.status});
    if(q.status==='approved')return json(400,{ok:false,error:'This code was already approved'});
-   q.status='approved';q.userId=me.id;q.sessionId=newSession(me.id);
+   q.status='approved';q.userId=me.id;q.sessionId=newSession(me.id,'Linked device (QR)');
    return json(200,{ok:true,approved:true,state:state(me.id)})}
   if(p==='/api/recovery-code'){
    if(!me.username)return json(400,{ok:false,error:'Recovery code needs a username account — sign up first'});
@@ -579,13 +586,15 @@ const server=http.createServer((req,res)=>{
     file={name:fn,mime,data,size:+d.file.size||0}}
    const clientMsgId=typeof d.clientMsgId==='string'?d.clientMsgId.slice(0,80):null;
    if(clientMsgId){const old=msgs.find(m=>m.senderId===me.id&&m.clientMsgId===clientMsgId&&!m.deleted);if(old)return json(200,{ok:true,duplicate:true,msgId:old.id,state:state(me.id)})}
-   if(!text&&!photo&&!photos&&!voice&&!d.heart&&!poll&&!location&&!contact&&!sticker&&!file)return json(400,{ok:false});
+   const secret=(d.secret&&typeof d.secret.data==='string'&&d.secret.data.length<20000)?{iv:String(d.secret.iv||'').slice(0,100),data:d.secret.data}:null;
+   const clip=(d.clip&&typeof d.clip.url==='string'&&/^https?:\/\//.test(d.clip.url))?{url:d.clip.url.slice(0,500),title:String(d.clip.title||'Saved clip').slice(0,120)}:null;
+   if(!text&&!photo&&!photos&&!voice&&!d.heart&&!poll&&!location&&!contact&&!sticker&&!file&&!secret&&!clip)return json(400,{ok:false});
    let replyTo=null;if(d.replyToId){const rm=msgs.find(m=>m.id===d.replyToId&&m.convId===conv.id&&!m.deleted);
     if(rm)replyTo={id:rm.id,name:users.get(rm.senderId)?.name||'?',text:replyPreview(rm)}}
    const mentionEveryone=(conv.type==='group'||conv.type==='room'||conv.type==='channel')&&/@everyone\b/i.test(text);
    const mentions=mentionEveryone?conv.members.filter(id=>id!==me.id)
     :conv.members.filter(id=>id!==me.id&&users.get(id)?.username&&new RegExp('@'+users.get(id).username.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(text));
-   const m={id:uid(),convId:conv.id,senderId:me.id,text,photo:photos?null:photo,photos,viewOnce,spoiler:!!d.spoiler&&(!!photo||!!photos),voiceTranscript:voice?String(d.voiceTranscript||'').trim().slice(0,1000):'',viewedBy:[],voice,heart:!!d.heart,unsent:false,replyTo,edited:false,vanish:!!d.vanish,poll,time:Date.now(),deleted:false,mentions,mentionEveryone,forwarded:!!d.forwarded,forwardedCount:0,linkPreview:null,effect,location,contact,sticker,file,clientMsgId,editHistory:[],expiresAt:conv.disappearing?Date.now()+conv.disappearing*1000:null};
+   const m={id:uid(),convId:conv.id,senderId:me.id,text,photo:photos?null:photo,photos,viewOnce,spoiler:!!d.spoiler&&(!!photo||!!photos),voiceTranscript:voice?String(d.voiceTranscript||'').trim().slice(0,1000):'',viewedBy:[],voice,heart:!!d.heart,unsent:false,replyTo,edited:false,vanish:!!d.vanish,poll,time:Date.now(),deleted:false,mentions,mentionEveryone,forwarded:!!d.forwarded,forwardedCount:0,linkPreview:null,effect,location,contact,sticker,file,secret,clip,threadId:typeof d.threadId==='string'?d.threadId.slice(0,64):null,clientMsgId,editHistory:[],expiresAt:conv.disappearing?Date.now()+conv.disappearing*1000:null};
    const urlM=text.match(/https?:\/\/[^\s<>"']+/i);
    if(urlM&&!m.vanish){try{const u=new URL(urlM[0]);const host=u.hostname.toLowerCase();
     if(!/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.|::1|.*\.local)$/.test(host)){
@@ -669,7 +678,7 @@ const server=http.createServer((req,res)=>{
     :'Nobi Chat export — '+stamp+'\n\n'+rows.map(r=>'['+r.time.replace('T',' ').slice(0,16)+'] '+r.chat+' · '+r.sender+': '+r.text+(r.forwarded?' (forwarded)':'')).join('\n')+'\n';
    return json(200,{ok:true,format:fmt,filename:'nobichat-'+(d.convId?'chat':'all-chats')+'-'+stamp+'.'+fmt,content,count:rows.length})}
   if(p==='/api/call-signal'){const kind=String(d.kind||'');
-   if(!['offer','answer','ice','end','reject','busy','ringing'].includes(kind))return json(400,{ok:false,error:'Bad call signal'});
+   if(!['offer','answer','ice','end','reject','busy','ringing','screen-offer','screen-answer'].includes(kind))return json(400,{ok:false,error:'Bad call signal'});
    let target=null;
    if(d.convId){const c=convs.get(d.convId);if(!c||c.type!=='dm'||!c.members.includes(me.id))return json(403,{ok:false,error:'Calls work in direct chats'});
     target=users.get(c.members.find(id=>id!==me.id))}
@@ -682,6 +691,61 @@ const server=http.createServer((req,res)=>{
     video:!!d.video,sdp:d.sdp||null,candidate:d.candidate||null});delivered++}
    return json(200,{ok:true,delivered:delivered>0})}
 
+
+  if(p==='/api/board'){if(!conv||!conv.members.includes(me.id))return json(403,{ok:false});
+   conv.board=conv.board||{notes:[],checklist:[],canvas:''};const b=conv.board;
+   if(d.action==='note-add'){const t=String(d.text||'').trim().slice(0,500);if(!t)return json(400,{ok:false,error:'Write a note first'});
+    b.notes.unshift({id:uid(),text:t,by:me.name,byId:me.id,time:Date.now()});b.notes=b.notes.slice(0,100)}
+   else if(d.action==='note-del')b.notes=b.notes.filter(x=>x.id!==d.id);
+   else if(d.action==='check-add'){const t=String(d.text||'').trim().slice(0,200);if(!t)return json(400,{ok:false,error:'Write a task first'});
+    b.checklist.push({id:uid(),text:t,done:false,by:me.name});b.checklist=b.checklist.slice(0,200)}
+   else if(d.action==='check-toggle'){const it=b.checklist.find(x=>x.id===d.id);if(it){it.done=!it.done;it.doneBy=it.done?me.name:''}}
+   else if(d.action==='check-del')b.checklist=b.checklist.filter(x=>x.id!==d.id);
+   else if(d.action==='canvas'){const img=String(d.canvas||'');if(img&&!(img.startsWith('data:image/')&&img.length<1500000))return json(400,{ok:false,error:'Canvas too large'});
+    b.canvas=img;b.canvasBy=me.name;b.canvasAt=Date.now()}
+   else return json(400,{ok:false,error:'Unknown board action'});
+   pushToMembers(conv.id);return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/live-location'){if(!conv||!conv.members.includes(me.id))return json(403,{ok:false});
+   conv.liveLoc=conv.liveLoc||{};
+   if(d.stop){delete conv.liveLoc[me.id]}
+   else{if(!isFinite(+d.lat)||!isFinite(+d.lng)||Math.abs(+d.lat)>90||Math.abs(+d.lng)>180)return json(400,{ok:false,error:'Invalid location'});
+    const mins=Math.max(1,Math.min(480,+d.minutes||60));
+    conv.liveLoc[me.id]={lat:+d.lat,lng:+d.lng,name:me.name,until:Date.now()+mins*60000,updated:Date.now()}}
+   pushToMembers(conv.id);return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/watch'){if(!conv||!conv.members.includes(me.id))return json(403,{ok:false});
+   if(d.stop)conv.watch=null;
+   else{const vid=String(d.videoId||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,20);
+    if(vid.length<6)return json(400,{ok:false,error:'Paste a valid YouTube link'});
+    conv.watch={videoId:vid,playing:!!d.playing,at:Math.max(0,+d.at||0),by:me.name,updated:Date.now()}}
+   pushToMembers(conv.id);return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/ephemeral-room'){const ids=[...new Set((d.memberIds||[]).filter(id=>users.has(id)&&id!==me.id))];
+   const mins=Math.max(5,Math.min(10080,+d.minutes||1440));
+   const c={id:uid(),type:'group',name:String(d.name||'Temporary room').trim().slice(0,40)||'Temporary room',
+    members:[me.id,...ids],created:Date.now(),theme:'default',pins:[],adminId:me.id,expiresAt:Date.now()+mins*60000};
+   convs.set(c.id,c);pushAll();return json(200,{ok:true,convId:c.id,expiresAt:c.expiresAt,state:state(me.id)})}
+  if(p==='/api/smart-notif'){me.smartNotif={
+    keywords:(Array.isArray(d.keywords)?d.keywords:[]).map(x=>String(x).trim().slice(0,40)).filter(Boolean).slice(0,20),
+    quietStart:/^\d{2}:\d{2}$/.test(d.quietStart||'')?d.quietStart:'',
+    quietEnd:/^\d{2}:\d{2}$/.test(d.quietEnd||'')?d.quietEnd:'',
+    vip:(Array.isArray(d.vip)?d.vip:[]).filter(id=>users.has(id)).slice(0,50)};
+   saveUsers();return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/e2ee-key'){const jwk=d.publicKey;
+   if(!jwk||jwk.kty!=='EC'||!jwk.x||!jwk.y)return json(400,{ok:false,error:'Invalid public key'});
+   me.e2eePub={kty:'EC',crv:'P-256',x:String(jwk.x).slice(0,100),y:String(jwk.y).slice(0,100)};
+   saveUsers();pushAll();return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/secret-toggle'){if(!conv||!conv.members.includes(me.id))return json(403,{ok:false});
+   conv.secret=!!d.on;pushToMembers(conv.id);return json(200,{ok:true,secret:conv.secret,state:state(me.id)})}
+  if(p==='/api/devices'){if(d.revoke){for(const [tok,v] of [...sessions.entries()])
+     if((typeof v==='string'?v:v.userId)===me.id&&tok.slice(0,8)===String(d.revoke)&&tok!==d.sessionId)sessions.delete(tok);
+    saveSessions()}
+   return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/theme-studio'){if(!conv||!conv.members.includes(me.id))return json(403,{ok:false});
+   conv.prefs=conv.prefs||{};const pf=conv.prefs[me.id]=conv.prefs[me.id]||{};
+   pf.studio={gradient:['none','sunset','ocean','forest','royal','rose','midnight','peach'].includes(d.gradient)?d.gradient:'none',
+    bubble:['rounded','sharp','pill','soft'].includes(d.bubble)?d.bubble:'rounded',
+    font:['default','serif','mono','rounded'].includes(d.font)?d.font:'default',
+    accent:/^#[0-9a-f]{6}$/i.test(d.accent||'')?d.accent:''};
+   pushToMembers(conv.id);return json(200,{ok:true,state:state(me.id)})}
   if(p==='/api/notifications-read'){me.notifReadAt=Date.now();saveUsers();saveData();
    for(const cl of clients)if(cl.userId===me.id)sendSSE(cl,{type:'state',state:state(me.id)});
    return json(200,{ok:true,state:state(me.id)})}
