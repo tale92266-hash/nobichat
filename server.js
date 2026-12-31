@@ -203,75 +203,6 @@ function sendSSE(c,obj){try{c.res.write(`data: ${JSON.stringify(obj)}\n\n`)}catc
 function pushToMembers(convId){saveData();const c=convs.get(convId);if(!c)return;for(const cl of clients)if(c.members.includes(cl.userId))sendSSE(cl,{type:'state',state:state(cl.userId)})}
 function pushAll(){saveData();for(const cl of clients)sendSSE(cl,{type:'state',state:state(cl.userId)})}
 
-/* ---- Real-time auto-reply: samshaad365 -> samtest (socket/SSE event, no polling) ---- */
-const _autoLast=new Map(),_autoQueue=new Map();
-function _pick(convId,arr){const last=_autoLast.get(convId);let opts=arr.filter(x=>x!==last);if(!opts.length)opts=arr;
- const v=opts[Math.floor(Math.random()*opts.length)];_autoLast.set(convId,v);return v}
-function autoReplyText(convId,m){
- const t=String(m.text||'').trim(),low=t.toLowerCase();
- if(m.secret)return _pick(convId,['Secret message mil gaya bhai 🔐','Haan bhai, secret wala mil gaya, padh liya maine.','Mil gaya bhai, tension mat le.']);
- if(m.viewOnce)return _pick(convId,['View once photo mil gayi bhai 👀','Dekh li bhai, view once wali.','Mil gayi bhai, mast hai 😊']);
- if(m.photo||(m.photos&&m.photos.length))return _pick(convId,['Photo mil gayi bhai, mast lag rahi hai 😊','Wah bhai, photo badhiya hai!','Dekh li bhai, sahi hai 👌',t?'Photo ke saath wala message bhi padh liya bhai, sahi hai.':'Photo aa gayi bhai, dekh li maine.']);
- if(m.voice)return _pick(convId,[m.voiceTranscript?'Voice note sun liya bhai, samajh gaya main 😊':'Voice note mil gaya bhai, sun liya maine 🎧','Haan bhai, voice sun li, bol aage kya scene hai?','Sun liya bhai, sahi bola tune.']);
- if(m.sticker)return _pick(convId,['😂😂 sahi sticker bheja bhai','Hahaha bhai, mast sticker hai 😄','Sticker dekh ke hasi aa gayi bhai 😂']);
- if(m.heart)return _pick(convId,['❤️ bhai, dil khush kar diya','Love you too bhai ❤️','Ye wala dil seedha dil tak gaya bhai ❤️']);
- if(m.poll)return _pick(convId,['Poll dekh liya bhai, vote kar dunga main 😊','Sahi poll banaya bhai, jawab de raha hoon.','Poll mil gaya bhai, soch ke vote karta hoon.']);
- if(m.location)return _pick(convId,['Location mil gayi bhai, dekh li maine 📍','Haan bhai, jagah samajh gaya main.','Location aa gayi bhai, sahi hai.']);
- if(m.contact)return _pick(convId,['Contact mil gaya bhai, save kar liya 😊','Haan bhai, contact dekh liya maine.']);
- if(m.file)return _pick(convId,['File mil gayi bhai, dekh leta hoon 📄','Document aa gaya bhai, check kar raha hoon.']);
- if(m.clip)return _pick(convId,['Clip mil gaya bhai, dekh liya maine 🎬','Link wala clip sahi hai bhai.']);
- if(!t)return _pick(convId,['Mil gaya bhai 😊','Haan bhai, dekh liya maine.']);
- if(/https?:\/\//.test(low))return _pick(convId,['Link mil gaya bhai, khol ke dekh raha hoon 🔗','Haan bhai, link dekh liya maine.','Link sahi bheja bhai, check kar liya.']);
- if(/\b(hi+|hello+|hey+|hlo|namaste|salam|assalam|yo)\b/.test(low)&&t.length<30)return _pick(convId,['Hii bhai! 😊 Kaisa hai?','Hey bhai! Main yahi hoon, bol kya scene hai?','Hello bhai 👋 bata, kya chal raha hai?','Hii bhai, aa gaya main. Bol kya haal hai?']);
- if(/(kaise ho|kaisa hai|kaisi hai|kya haal|haal chaal|how are you|kese ho|kaisa h|theek ho|thik ho)/.test(low))return _pick(convId,['Main badhiya hoon bhai 😊 Tu bata, tera kya haal hai?','Ekdam mast bhai, tu suna kaisa hai?','Main theek hoon bhai, tu kaisa hai aaj?']);
- if(/(main (bhi )?(theek|thik|badhiya|mast|good|fine)|i am good|im good|i'm good|sab theek|sb thik|badhiya hoon|mast hoon)/.test(low))return _pick(convId,['Sun ke achha laga bhai 😊 Bol, ab kya kar raha hai?','Badhiaya bhai! Aaj ka kya plan hai?','Mast bhai, aise hi khush reh. Bol kya scene hai?']);
- if(/(kahan|kaha|kidhar|where)/.test(low))return _pick(convId,['Main yahi hoon bhai, tere saath chat me 😊 Tu kahan hai abhi?','Yahi hoon bhai, kahin nahi gaya. Tu bata kahan hai?']);
- if(/(khana|kha liya|khaya|lunch|dinner|breakfast|bhook)/.test(low))return _pick(convId,['Maine kha liya bhai 😋 Tune khaya kya?','Haan bhai, pet bhar gaya. Tu bata, kya khaya aaj?']);
- if(/(bye|good night|goodnight|gn\b|so raha|so jata|sone|kal milte|chalta hoon|chal bye)/.test(low))return _pick(convId,['Good night bhai 🌙 Aaram se so, kal baat karte hain.','Bye bhai, dhyaan rakhna apna 😊 Kal milte hain.','Theek hai bhai, so ja aaram se. Main yahi hoon kal.']);
- if(/(good morning|subah|gm\b)/.test(low))return _pick(convId,['Good morning bhai ☀️ Din mast jaye tera!','Subah mubarak bhai 😊 Chai pi li kya?']);
- if(/(thank|shukriya|dhanyavad|thanks)/.test(low))return _pick(convId,['Arre bhai, thanks ki kya baat hai 😊','Koi baat nahi bhai, main hamesha yahi hoon.','Welcome bhai ❤️']);
- if(/(sorry|maaf|galti)/.test(low))return _pick(convId,['Arre bhai, sorry mat bol, koi baat nahi 😊','Chhod bhai, galti sabse hoti hai. Tu tension mat le.']);
- if(/(love you|pyaar|pyar|miss you|yaad aa)/.test(low))return _pick(convId,['Love you too bhai ❤️ Main hamesha tere saath hoon.','Miss you too bhai, main yahi hoon tere paas 😊']);
- if(/(sad|udaas|udas|rona|ro raha|tension|pareshan|akela|lonely|bura lag)/.test(low))return _pick(convId,['Bhai, tension mat le, main yahi hoon tere saath ❤️ Bol kya hua?','Udaas mat ho bhai, bata mujhe kya baat hai, mil ke solve karenge.','Main hoon na bhai, akela bilkul nahi hai tu.']);
- if(/(😂|🤣|haha|hahaha|lol|funny|maza aa|mazaa)/.test(low))return _pick(convId,['😂😂 bhai hasa diya tune','Hahaha sahi hai bhai 😄','Maza aa gaya bhai 😂 aur suna kuch?']);
- if(/(fix|bug|issue|problem|kaam nahi|nahi chal|error|kharab|toot)/.test(low))return _pick(convId,['Samajh gaya bhai, fix kar raha hoon abhi 🔧','Haan bhai, dekh liya issue, theek karta hoon turant.','Tension mat le bhai, ye wala fix ho jayega.']);
- if(/(bana|bna|add kar|feature|improvement|naya|new)/.test(low))return _pick(convId,['Bana raha hoon bhai 🔥 rukna nahi hai, kaam chal raha hai.','Haan bhai, ye wala add kar raha hoon abhi.','Samajh gaya bhai, bana ke deta hoon tujhe.']);
- if(/(reply|jawab|immediate|turant|jaldi|fast)/.test(low))return _pick(convId,['Aa gaya bhai, turant reply ⚡ Bol kya chahiye?','Yahi hoon bhai, immediate jawab mil gaya na? 😊','Haan bhai, ab real-time hai, rukna nahi padega.']);
- if(/(kaun|kon ho|who are you|tera naam|tumhara naam)/.test(low))return _pick(convId,['Main tera bhai hoon, Nobi Chat par hamesha tere saath 😊','Main yahi wala dost hoon bhai, bol kya chahiye?']);
- if(/(kab|when|time|baje|date|aaj kya)/.test(low)&&t.includes('?'))return _pick(convId,['Bhai, time ka pakka bata raha hoon — abhi isi waqt main tere saath hoon 😊 Tu kis kaam ke liye puch raha hai?','Jaldi hi bhai, tu bas bol kya karna hai.']);
- if(/^(haan|han|ha|yes|yep|ok+|okay|theek hai|thik hai|sahi hai|done|ho gaya|achha|acha|hmm+|ji)\b[.! ]*$/.test(low))return _pick(convId,['Theek hai bhai 😊 Aage bol, kya karna hai?','Sahi hai bhai, main yahi hoon.','Done bhai ✅ Bol aur kya scene hai?','Achha bhai, samajh gaya main.']);
- if(/^(nahi|nhi|no|nope|mat|ruk)\b/.test(low))return _pick(convId,['Theek hai bhai, nahi karte. Tu bol kya karna hai phir?','Samajh gaya bhai, ruk gaya main. Bata aage kya?']);
- if(t.includes('?'))return _pick(convId,['Achha sawal hai bhai 🤔 Meri taraf se haan, tu bol tera kya khayal hai?','Bhai, iska jawab ye hai ke tu jo bole wahi sahi — detail bata zara?','Soch ke bol raha hoon bhai — haan, ho jayega. Tu confirm kar de bas.','Hmm bhai, mujhe lagta hai sahi rahega. Tu kya soch raha hai?']);
- if(t.length<=3)return _pick(convId,['Haan bhai 😊','Bol bhai, sun raha hoon.','Yahi hoon bhai, bol.']);
- return _pick(convId,['Samajh gaya bhai 😊 '+t.slice(0,60)+(t.length>60?'…':'')+' — sahi bola tune.','Haan bhai, bilkul sahi baat hai. Aage bol kya scene hai?','Achha bhai, sun liya maine. Tu bata aur kya chal raha hai?','Sahi hai bhai 👌 Main yahi hoon, bolte reh.','Bilkul bhai, teri baat samajh aa gayi mujhe.']);
-}
-function maybeAutoReply(conv,sender,m){
- try{
-  if(!conv||!sender||!m||m.autoReply)return;
-  if(sender.username!=='samshaad365')return;
-  if(conv.type!=='dm'&&conv.type!=='room')return;
-  const bot=[...users.values()].find(u=>u.username==='samtest');
-  if(!bot||bot.id===sender.id||!conv.members.includes(bot.id))return;
-  if((bot.blocked||[]).includes(sender.id)||(sender.blocked||[]).includes(bot.id))return;
-  const run=async()=>{
-   bot.lastSeen=Date.now();
-   const tp=typingMap.get(conv.id)||{};tp[bot.id]=Date.now();typingMap.set(conv.id,tp);
-   pushToMembers(conv.id);
-   await new Promise(r=>setTimeout(r,900+Math.floor(Math.random()*500)));
-   const tp2=typingMap.get(conv.id)||{};delete tp2[bot.id];typingMap.set(conv.id,tp2);
-   if(m.deleted||m.unsent)return;
-   const rm={id:uid(),convId:conv.id,senderId:bot.id,text:autoReplyText(conv.id,m),photo:null,photos:null,viewOnce:false,spoiler:false,voiceTranscript:'',viewedBy:[],voice:null,heart:false,unsent:false,replyTo:null,edited:false,vanish:false,poll:null,time:Date.now(),deleted:false,mentions:[],mentionEveryone:false,forwarded:false,forwardedCount:0,linkPreview:null,effect:null,location:null,contact:null,sticker:null,file:null,secret:null,clip:null,threadId:m.threadId||null,clientMsgId:null,editHistory:[],expiresAt:conv.disappearing?Date.now()+conv.disappearing*1000:null,autoReply:true,autoReplyTo:m.id};
-   msgs.push(rm);if(msgs.length>2000)msgs.splice(0,msgs.length-2000);
-   const r=reads.get(conv.id)||{};r[bot.id]=Date.now();reads.set(conv.id,r);
-   bot.lastSeen=Date.now();
-   sendWebPush(conv,rm,bot);
-   pushToMembers(conv.id);
-  };
-  const prev=_autoQueue.get(conv.id)||Promise.resolve();
-  _autoQueue.set(conv.id,prev.then(run,run));
- }catch(e){console.error('autoReply',e)}
-}
-
 function replyPreview(rm){return rm.unsent?'Message unsent':rm.heart?'Heart':rm.poll?'Poll: '+rm.poll.question.slice(0,80):rm.voice?'Voice note':rm.photo?'Photo':rm.text.slice(0,120)}
 function auth(d){const v=sessions.get(d.sessionId);if(!v)return null;
  const userId=typeof v==='string'?v:v.userId;
@@ -680,7 +611,7 @@ const server=http.createServer((req,res)=>{
    sendWebPush(conv,m,me);
    if(m.vanish)setTimeout(()=>{if(!m.deleted){m.deleted=true;pushToMembers(conv.id)}},3600e3);
    const r=reads.get(conv.id)||{};r[me.id]=Date.now();reads.set(conv.id,r);
-   pushToMembers(conv.id);maybeAutoReply(conv,me,m);return json(200,{ok:true,state:state(me.id)})}
+   pushToMembers(conv.id);return json(200,{ok:true,state:state(me.id)})}
   const msg=msgs.find(m=>m.id===d.msgId&&!m.deleted);
   if(p==='/api/react'){if(!msg)return json(404,{ok:false});const c=convs.get(msg.convId);if(!c.members.includes(me.id))return json(403,{ok:false});
    const r=reactions.get(msg.id)||{};if(r[me.id]===d.emoji)delete r[me.id];else r[me.id]=[...String(d.emoji||'❤️')].slice(0,8).join('');
