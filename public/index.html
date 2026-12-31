@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nobi Chat</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:#0f1115;color:#eef2ff;height:100dvh}
+.app{display:grid;grid-template-columns:300px 1fr;height:100dvh}
+.side{background:#171a21;border-right:1px solid #ffffff14;padding:20px}
+.logo{font-size:26px;font-weight:800;letter-spacing:-.5px}.logo span{color:#7c6cff}
+.sub{color:#93a0b8;font-size:13px;margin:4px 0 22px}
+.user{display:flex;gap:12px;align-items:center;padding:10px;border-radius:14px}.user:hover{background:#ffffff0d}
+.av{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#7c6cff,#00c2ff);display:grid;place-items:center;font-weight:700}
+.dot{width:9px;height:9px;background:#2ee66b;border-radius:50%;margin-left:auto}
+main{display:flex;flex-direction:column;min-width:0}
+header{padding:10px 22px;border-bottom:1px solid #ffffff14;display:flex;align-items:center;gap:12px;background:#171a21cc;backdrop-filter:blur(12px);min-height:64px}
+header b{font-size:17px}header small{color:#93a0b8;display:block}
+#msgs{flex:1;overflow:auto;padding:22px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex}.row.me{justify-content:flex-end}
+.bubble{overflow-wrap:anywhere;max-width:min(620px,78%);padding:10px 14px;border-radius:16px;background:#1e222c;box-shadow:0 2px 10px #0003;line-height:1.45;animation:in .22s ease}
+.me .bubble{overflow-wrap:anywhere;background:linear-gradient(135deg,#6d5cff,#8b5cff);border-bottom-right-radius:6px}
+.row:not(.me) .bubble{overflow-wrap:anywhere;border-bottom-left-radius:6px}
+.name{font-size:12px;color:#aeb9d4;margin-bottom:3px}.time{font-size:11px;opacity:.65;text-align:right;margin-top:3px}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+#typing{height:22px;padding:0 24px;color:#93a0b8;font-size:13px}
+form{display:flex;gap:10px;padding:14px 18px 20px}
+input{flex:1;background:#151f33;border:1px solid #ffffff1a;color:#fff;border-radius:999px;padding:14px 18px;font-size:15px;outline:none}
+input:focus{border-color:#7c6cff}
+button{background:linear-gradient(135deg,#7c6cff,#00c2ff);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:20px;cursor:pointer;transition:.15s;flex:none}button:active{transform:scale(.96)}
+.empty{margin:auto;text-align:center;color:#93a0b8}.empty div{font-size:52px}
+@media(max-width:720px){.app{grid-template-columns:1fr}.side{display:none}}
+#msgs::-webkit-scrollbar{width:6px}#msgs::-webkit-scrollbar-thumb{background:#2a2f3a;border-radius:99px}.time{font-variant-numeric:tabular-nums}form{padding-bottom:calc(20px + env(safe-area-inset-bottom))}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div class="app"><aside class="side"><div class="logo">Nobi <span>Chat</span></div><div class="sub">Fast • Simple • Yours</div><div id="users"></div></aside>
+<main><header><div class="av">N</div><div><b>Nobi Chat</b><small id="status">Connecting…</small></div></header>
+<div id="msgs"><div class="empty"><div>💬</div><p>No messages yet. Say hello!</p></div></div><div id="typing"></div>
+<form id="f"><button id="vbtn" type="button" aria-label="Vanish mode" style="opacity:.4">👻</button><input id="t" placeholder="Type a message…" autocomplete="off"><button aria-label="Send">➤</button></form></main></div>
+<script>
+const name=localStorage.name||prompt('Your name','Sam')||'Sam';localStorage.name=name;
+let sessionId=null;const msgs=document.getElementById('msgs'),t=document.getElementById('t');
+const post=(p,d)=>fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+post('/join',{name}).then(r=>r.json()).then(j=>{sessionId=j.sessionId});addEventListener('beforeunload',()=>navigator.sendBeacon('/vanish-all',JSON.stringify({sessionId}));navigator.sendBeacon('/leave',JSON.stringify({sessionId})));
+function add(m){document.querySelector('.empty')?.remove();const r=document.createElement('div');r.className='row'+(m.name===name?' me':'');
+r.dataset.mid=m.id;r.innerHTML=`<div class="bubble"><div class="name"></div><div class="txt"></div><div class="time">${new Date(m.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}<span class="edited">${m.edited?' · Edited':''}</span>${m.name===name?' <button class="edit-btn" style="width:auto;height:auto;background:none;font-size:11px;padding:0">edit</button>':''}</div></div>`;const btn=r.querySelector('.edit-btn');if(btn)btn.onclick=()=>{const t2=prompt('Edit message',m.text);if(t2&&t2.trim()&&t2!==m.text)post('/edit',{sessionId,id:m.id,text:t2.trim()})};
+if(m.vanish){r.querySelector('.bubble').style.border='1px dashed #ffffff66';if(m.name!==name)post('/seen',{sessionId,id:m.id})}r.querySelector('.name').textContent=(m.vanish?'👻 ':'')+m.name;r.querySelector('.txt').textContent=m.text;const near=msgs.scrollHeight-msgs.scrollTop-msgs.clientHeight<160;msgs.append(r);if(near||m.name===name)msgs.scrollTop=msgs.scrollHeight}
+const es=new EventSource('/events');
+es.onopen=()=>status.textContent='Online';
+es.onmessage=e=>{const d=JSON.parse(e.data);
+ if(d.type==='history')d.msgs.forEach(add);
+ if(d.type==='message')add(d.msg);
+ if(d.type==='edit'){const w=document.querySelector(`[data-mid="${d.id}"]`);if(w){w.querySelector('.txt').textContent=d.text;w.querySelector('.edited').textContent=' · Edited'}}
+ if(d.type==='presence'){users.innerHTML=d.users.map(u=>`<div class="user"><div class="av">${u.name[0].toUpperCase()}</div><div>${u.name}</div><div class="dot"></div></div>`).join('');status.textContent=d.users.length+' online'}
+ if(d.type==='vanish')document.querySelector(`[data-mid="${d.id}"]`)?.remove();
+ if(d.type==='typing'&&d.name!==name)typing.textContent=d.on?d.name+' is typing…':''};
+let vanish=false;vbtn.onclick=()=>{vanish=!vanish;vbtn.style.opacity=vanish?'1':'.4'};let tt;t.oninput=()=>{post('/typing',{sessionId,on:true});clearTimeout(tt);tt=setTimeout(()=>post('/typing',{sessionId,on:false}),1200)};
+f.onsubmit=e=>{e.preventDefault();if(!t.value.trim())return;post('/message',{sessionId,text:t.value,vanish});t.value='';post('/typing',{sessionId,on:false})};
+</script></body></html>
