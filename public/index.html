@@ -136,20 +136,40 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 .recbar{display:none;align-items:center;gap:10px;padding:10px 16px;background:var(--surface3);border-top:1px solid #d62976;font-size:14px;flex:none}
 .recbar.on{display:flex}.recdot{width:11px;height:11px;border-radius:50%;background:#ff3b30;animation:blink 1s infinite}
 @keyframes blink{50%{opacity:.25}}
+.auth-tabs{display:flex;background:var(--surface);border-radius:12px;padding:4px;width:100%;max-width:320px;margin-bottom:16px}
+.auth-tabs button{flex:1;background:none;border:0;color:var(--muted);padding:10px;border-radius:9px;font-weight:700;font-size:14.5px}
+.auth-tabs button.on{background:var(--surface2);color:var(--text);box-shadow:0 1px 6px rgba(0,0,0,.18)}
+#join input{margin-bottom:10px;text-align:left}
+.pw-wrap{position:relative;width:100%;max-width:320px}.pw-wrap input{width:100%;padding-right:52px}
+.pw-eye{position:absolute;right:6px;top:2px;background:none;border:0;color:var(--muted);font-size:12.5px;font-weight:700;height:44px}
+.row-wrap{position:relative;overflow:hidden}
+.row-actions{position:absolute;right:0;top:0;bottom:0;display:flex}
+.row-actions button{width:72px;border:0;color:#fff;font-size:11.5px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.row-actions svg.ic{width:20px;height:20px}
+.row-inner{background:var(--bg);position:relative;transition:transform .22s ease;touch-action:pan-y}
+.mrow{position:relative}.swipe-reply-ic{position:absolute;left:6px;top:50%;transform:translateY(-50%) scale(.6);opacity:0;color:#0095f6;transition:.15s}
+.big-heart{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:80}
+.big-heart svg{width:110px;height:110px;color:#fff;fill:#ff2e63;stroke:#ff2e63;filter:drop-shadow(0 8px 24px rgba(0,0,0,.4));animation:bheart .7s ease forwards}
+@keyframes bheart{0%{transform:scale(.3);opacity:0}35%{transform:scale(1.15);opacity:1}70%{transform:scale(1)}100%{transform:scale(1.05);opacity:0}}
+.pull{height:0;overflow:hidden;display:grid;place-items:center;color:var(--muted2);font-size:12.5px;transition:height .2s}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><div id="app">
-<!-- JOIN -->
-<section class="screen on" id="scr-join"><div id="join" style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1">
+<!-- AUTH -->
+<section class="screen on" id="scr-join"><div id="join" style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;width:100%">
 <div class="logo" data-icon="chat"></div><h1>Nobi Chat</h1><p>Chat with your people, Instagram style.</p>
-<input id="joinName" placeholder="Your name" maxlength="30" autocomplete="off">
-<button class="primary" id="joinBtn">Join Nobi Chat</button><div class="err" id="joinErr"></div></div></section>
+<div class="auth-tabs"><button id="tabLogin" class="on">Log in</button><button id="tabSignup">Sign up</button></div>
+<input id="authName" placeholder="Full name" maxlength="30" autocomplete="name" style="display:none">
+<input id="authUser" placeholder="Username" maxlength="20" autocomplete="username" autocapitalize="none">
+<div class="pw-wrap"><input id="authPass" type="password" placeholder="Password" autocomplete="current-password"><button class="pw-eye" id="pwEye" type="button">Show</button></div>
+<button class="primary" id="authBtn">Log in</button><div class="err" id="joinErr"></div>
+<p style="margin-top:14px;font-size:12.5px" id="authHint">New here? Tap Sign up to create your account.</p></div></section>
 <!-- INBOX -->
 <section class="screen" id="scr-inbox">
 <div class="hdr"><h2 id="myNameHdr">Nobi Chat</h2><button class="iconbtn" id="composeBtn" aria-label="New message" data-icon="edit"></button></div>
 <div class="search"><span data-icon="search"></span><input id="inboxSearch" placeholder="Search"></div>
 <div class="notes" id="notesRow"></div>
 <div class="sec">Messages <span id="reqBtn">Requests</span></div>
-<div class="scroll" id="chatList"></div>
+<div class="pull" id="pullHint">Pull to refresh</div><div class="scroll" id="chatList"></div>
 <nav class="nav"><button class="on" data-nav="inbox"><span data-icon="chat"></span>Chats</button><button data-nav="people"><span data-icon="users"></span>People</button><button data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
 </section>
 <!-- PEOPLE -->
@@ -164,7 +184,7 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 <div class="hdr"><h2>Profile</h2></div>
 <div class="scroll"><div class="prof">
 <div class="avwrap"><div class="ring"><div class="av" id="profAv">S</div></div></div>
-<h2 id="profName" style="margin:14px 0 2px"></h2><div id="profNote" style="color:var(--muted);font-size:13.5px"></div>
+<h2 id="profName" style="margin:14px 0 2px"></h2><div id="profUser" style="color:#0095f6;font-size:13.5px;font-weight:600"></div><div id="profNote" style="color:var(--muted);font-size:13.5px"></div>
 <div class="stats"><div><b id="stChats">0</b><span>Chats</span></div><div><b id="stPeople">0</b><span>People</span></div></div>
 <button class="pbtn" id="themeModeBtn">Light mode</button>
 <button class="pbtn" id="editNameBtn">Edit name</button>
@@ -266,15 +286,31 @@ function connectSSE(){if(es)es.close();es=new EventSource('/events?sessionId='+e
  es.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==='state')applyState(d.state)}}
 applyThemeMode();
 async function boot(){if(sessionId){const j=await api('/api/state');if(j.ok){show('scr-inbox');connectSSE();return}sessionId=null;localStorage.removeItem('nobiSession')}show('scr-join')}
-$('joinBtn').onclick=async()=>{const name=$('joinName').value.trim();if(!name){$('joinErr').textContent='Enter your name first';return}
- const r=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});
- const j=await r.json();if(!j.ok){$('joinErr').textContent=j.error||'Join failed';return}
- sessionId=j.sessionId;localStorage.nobiSession=sessionId;applyState(j.state);show('scr-inbox');connectSSE()};
-$('joinName').addEventListener('keydown',e=>{if(e.key==='Enter')$('joinBtn').click()});
+let authMode='login';
+function setAuthMode(m){authMode=m;$('tabLogin').classList.toggle('on',m==='login');$('tabSignup').classList.toggle('on',m==='signup');
+ $('authName').style.display=m==='signup'?'block':'none';
+ $('authBtn').textContent=m==='signup'?'Sign up':'Log in';
+ $('authPass').autocomplete=m==='signup'?'new-password':'current-password';
+ $('authHint').textContent=m==='signup'?'Already have an account? Tap Log in.':'New here? Tap Sign up to create your account.';
+ $('joinErr').textContent=''}
+$('tabLogin').onclick=()=>setAuthMode('login');$('tabSignup').onclick=()=>setAuthMode('signup');
+$('pwEye').onclick=()=>{const i=$('authPass');i.type=i.type==='password'?'text':'password';$('pwEye').textContent=i.type==='password'?'Show':'Hide'};
+$('authBtn').onclick=async()=>{const username=$('authUser').value.trim(),password=$('authPass').value;
+ if(!username||!password){$('joinErr').textContent='Enter username and password';return}
+ if(authMode==='signup'&&!$('authName').value.trim()){$('joinErr').textContent='Enter your name';return}
+ $('authBtn').textContent='Please wait...';
+ const r=await fetch(authMode==='signup'?'/api/signup':'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({name:$('authName').value.trim(),username,password})});
+ const j=await r.json().catch(()=>({ok:false}));
+ $('authBtn').textContent=authMode==='signup'?'Sign up':'Log in';
+ if(!j.ok){$('joinErr').textContent=j.error||'Failed, try again';return}
+ sessionId=j.sessionId;localStorage.nobiSession=sessionId;applyState(j.state);show('scr-inbox');connectSSE();
+ toast(authMode==='signup'?'Welcome to Nobi Chat':'Welcome back')};
+['authName','authUser','authPass'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')$('authBtn').click()}));
 document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{curConv=null;show('scr-'+b.dataset.nav)});
 /* ---------- Inbox ---------- */
 function userById(id){return S?.users.find(u=>u.id===id)}
-function renderInbox(){if(!S)return;$('myNameHdr').textContent=S.me.name;
+function renderInbox(){if(!S)return;$('myNameHdr').textContent=S.me.username?'@'+S.me.username:S.me.name;
  const q=($('inboxSearch').value||'').toLowerCase();
  // Notes row: apna note pehle, phir doston ke notes
  const noted=S.users.filter(u=>u.id!==S.me.id&&u.note);
@@ -284,38 +320,84 @@ function renderInbox(){if(!S)return;$('myNameHdr').textContent=S.me.name;
   <div class="avwrap"><div class="ring"><div class="av">${initial(u.name)}</div></div>${u.active?'<div class="dot"></div>':''}</div><small>${esc(u.name)}</small></div>`).join('');
  $('myNote').onclick=shareNote;
  document.querySelectorAll('[data-note-user]').forEach(el=>el.onclick=()=>openDM(el.dataset.noteUser));
- const convs=S.convs.filter(c=>!q||c.name.toLowerCase().includes(q));
+ const convs=S.convs.filter(c=>(!q||c.name.toLowerCase().includes(q))&&(!c.archived||q)).sort((a,b)=>(b.pinnedChat-a.pinnedChat)||(b.updated-a.updated));
  $('chatList').innerHTML=convs.length?convs.map(c=>{
   const other=c.type==='dm'?userById(c.members.find(id=>id!==S.me.id)):null;
   const active=other?other.active:c.type==='room';
   const pv=c.typing.length?`<span class="typing-txt">typing...</span>`
    :c.last?esc((c.last.senderId===S.me.id?'You: ':'')+c.last.text)+(c.last?' · '+fmtTime(c.last.time):'')
    :'Say hello';
-  return`<div class="row ${c.unread?'unread':''}" data-conv="${c.id}">
+  return`<div class="row-wrap"><div class="row-actions">
+   <button style="background:#0095f6" data-rowact="pin" data-conv2="${c.id}">${icon('pin')}${c.pinnedChat?'Unpin':'Pin'}</button>
+   <button style="background:#8e8e8e" data-rowact="mute" data-conv2="${c.id}">${icon('eyeoff')}${c.muted?'Unmute':'Mute'}</button>
+   <button style="background:#d62976" data-rowact="archive" data-conv2="${c.id}">${icon('trash')}${c.archived?'Unarchive':'Archive'}</button></div>
+  <div class="row row-inner ${c.unread?'unread':''}" data-conv="${c.id}">
    <div class="avwrap"><div class="ring ${active?'':'noring'}"><div class="av">${c.type==='room'?icon('chat'):c.type==='group'?icon('users'):initial(c.name)}</div></div>${active?'<div class="dot"></div>':''}</div>
    <div class="mid"><div class="nm">${esc(c.name)}</div><div class="pv">${pv}</div></div>
-   ${c.unread?`<div class="badge">${c.unread}</div>`:''}</div>`}).join('')
+   ${c.muted?`<span style="color:var(--muted2)">${icon('eyeoff')}</span>`:''}${c.pinnedChat?`<span style="color:#0095f6">${icon('pin')}</span>`:''}${c.unread?`<div class="badge">${c.unread}</div>`:''}</div></div>`}).join('')
   :`<div class="empty"><div>${icon('chat')}</div>No chats found.<br>Tap the compose icon to start one.</div>`;
- document.querySelectorAll('[data-conv]').forEach(el=>el.onclick=()=>openConv(el.dataset.conv));
+ document.querySelectorAll('[data-rowact]').forEach(b=>b.onclick=async e=>{e.stopPropagation();
+  const c=S.convs.find(x=>x.id===b.dataset.conv2);const act=b.dataset.rowact;
+  const body={convId:c.id};body[act]=act==='pin'?!c.pinnedChat:act==='mute'?!c.muted:!c.archived;
+  await api('/api/conv-pref',body);toast(act==='pin'?(body.pin?'Chat pinned':'Chat unpinned'):act==='mute'?(body.mute?'Chat muted':'Chat unmuted'):(body.archive?'Chat archived':'Chat unarchived'))});
+ document.querySelectorAll('[data-conv]').forEach(el=>{const c=S.convs.find(x=>x.id===el.dataset.conv);
+  let sx=0,sy=0,dx=0,longT=null,swiped=false;
+  el.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY;dx=0;swiped=false;
+   longT=setTimeout(()=>{if(!swiped)chatRowMenu(c)},520)},{passive:true});
+  el.addEventListener('touchmove',e=>{dx=e.touches[0].clientX-sx;const dy=Math.abs(e.touches[0].clientY-sy);
+   if(Math.abs(dx)>12&&dy<40){swiped=true;clearTimeout(longT);
+    el.style.transform='translateX('+Math.max(-216,Math.min(0,dx))+'px)'}},{passive:true});
+  el.addEventListener('touchend',()=>{clearTimeout(longT);
+   el.style.transform=dx<-70?'translateX(-216px)':'';
+   if(!swiped&&dx>-70&&el.style.transform==='')openConv(el.dataset.conv);
+   else if(dx>=70)openConv(el.dataset.conv)});
+  el.addEventListener('contextmenu',e=>{e.preventDefault();chatRowMenu(c)});
+  el.addEventListener('click',e=>{if(e.pointerType==='mouse'&&!swiped)openConv(el.dataset.conv)})});
 }
 $('inboxSearch').oninput=renderInbox;
 $('reqBtn').onclick=()=>toast('No message requests');
+function chatRowMenu(c){openSheet(`<h3>${esc(c.name)}</h3>
+ <button class="act" id="crmPin">${icon('pin')}${c.pinnedChat?'Unpin':'Pin'} chat</button>
+ <button class="act" id="crmMute">${icon('eyeoff')}${c.muted?'Unmute':'Mute'} notifications</button>
+ <button class="act" id="crmUnread">${icon('chat')}Mark as unread</button>
+ <button class="act" id="crmArchive">${icon('trash')}${c.archived?'Unarchive':'Archive'} chat</button>`);
+ const go=async(body,msg)=>{closeSheet();await api('/api/conv-pref',{convId:c.id,...body});toast(msg)};
+ $('crmPin').onclick=()=>go({pin:!c.pinnedChat},c.pinnedChat?'Chat unpinned':'Chat pinned');
+ $('crmMute').onclick=()=>go({mute:!c.muted},c.muted?'Chat unmuted':'Chat muted');
+ $('crmUnread').onclick=()=>go({markUnread:true},'Marked as unread');
+ $('crmArchive').onclick=()=>go({archive:!c.archived},c.archived?'Chat unarchived':'Chat archived')}
+function profilePreview(u){if(!u)return;openSheet(`<div style="text-align:center;padding:8px 0">
+ <div class="avwrap" style="width:84px;height:84px"><div class="ring" style="width:84px;height:84px"><div class="av" style="font-size:32px">${initial(u.name)}</div></div>${u.active?'<div class="dot"></div>':''}</div>
+ <h3 style="margin:12px 0 2px">${esc(u.name)}</h3>
+ ${u.username?`<div style="color:#0095f6;font-weight:600;font-size:13.5px">@${esc(u.username)}</div>`:''}
+ <div style="color:var(--muted);font-size:13px;margin-top:5px">${u.note?'"'+esc(u.note)+'"':u.active?'Active now':'Active '+fmtTime(u.lastSeen)}</div>
+ ${u.id!==S.me.id?`<button class="primary" style="max-width:none" id="ppMsg">Message</button>`:''}</div>`);
+ const b=$('ppMsg');if(b)b.onclick=()=>{closeSheet();openDM(u.id)}}
+function longPress(el,fn){let t=null;el.addEventListener('touchstart',()=>{t=setTimeout(fn,520)},{passive:true});
+ el.addEventListener('touchend',()=>clearTimeout(t));el.addEventListener('touchmove',()=>clearTimeout(t));
+ el.addEventListener('contextmenu',e=>{e.preventDefault();fn()})}
 /* ---------- People ---------- */
 function renderPeople(){if(!S)return;const q=($('peopleSearch').value||'').toLowerCase();
  const list=S.users.filter(u=>u.id!==S.me.id&&(!q||u.name.toLowerCase().includes(q)))
   .sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name));
  $('peopleList').innerHTML=(list.length?`<div class="sec">Active now</div>`:'')+ (list.length?list.map(u=>`
   <div class="row" data-person="${u.id}"><div class="avwrap"><div class="ring ${u.active?'':'noring'}"><div class="av">${initial(u.name)}</div></div>${u.active?'<div class="dot"></div>':''}</div>
-  <div class="mid"><div class="nm">${esc(u.name)}</div><div class="pv">${u.note?esc(u.note):u.active?'Active now':'Active '+fmtTime(u.lastSeen)}</div></div>
+  <div class="mid"><div class="nm">${esc(u.name)}</div><div class="pv">${u.username?'@'+esc(u.username)+' · ':''}${u.note?esc(u.note):u.active?'Active now':'Active '+fmtTime(u.lastSeen)}</div></div>
   <button class="pbtn" style="width:auto;margin:0;padding:9px 16px" data-msg="${u.id}">Message</button></div>`).join('')
   :`<div class="empty"><div>${icon('users')}</div>No one else is here yet.<br>Share the link with your people!</div>`);
  document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=e=>{e.stopPropagation();openDM(b.dataset.msg)});
  document.querySelectorAll('[data-person]').forEach(el=>el.onclick=()=>openDM(el.dataset.person));
 }
 $('peopleSearch').oninput=renderPeople;
+// avatar long-press preview (people + notes) via delegation
+document.addEventListener('touchstart',e=>{const av=e.target.closest('.avwrap');if(!av)return;
+ const row=e.target.closest('[data-person]');const note=e.target.closest('[data-note-user]');
+ const uid=row?row.dataset.person:note?note.dataset.noteUser:null;if(!uid)return;
+ window._avT=setTimeout(()=>{window._avLong=true;profilePreview(userById(uid))},520)},{passive:true});
+document.addEventListener('touchend',()=>clearTimeout(window._avT));
 /* ---------- Profile ---------- */
 function renderProfile(){if(!S)return;$('profAv').textContent=initial(S.me.name);$('profName').textContent=S.me.name;
- $('profNote').textContent=S.me.note?'"'+S.me.note+'"':'No note shared';
+ $('profUser').textContent=S.me.username?'@'+S.me.username:'';$('profNote').textContent=S.me.note?'"'+S.me.note+'"':'No note shared';
  $('stChats').textContent=S.convs.length;$('stPeople').textContent=Math.max(0,S.users.length-1)}
 function openSheet(html){$('sheetBox').innerHTML=html;$('sheetBg').classList.add('on')}
 function closeSheet(){$('sheetBg').classList.remove('on')}
@@ -328,7 +410,7 @@ $('themeModeBtn').onclick=()=>{const cur=document.documentElement.dataset.theme;
 $('editNameBtn').onclick=()=>{openSheet(`<h3>Edit name</h3><input type="text" id="nameInput" maxlength="30" value="${esc(S.me.name)}">
  <button class="primary" style="max-width:none" id="nameSave">Save</button>`);
  $('nameSave').onclick=async()=>{const j=await api('/api/rename',{name:$('nameInput').value});if(j.ok){closeSheet();toast('Name updated')}else toast(j.error||'Failed')}};
-$('logoutBtn').onclick=()=>{localStorage.removeItem('nobiSession');sessionId=null;S=null;curConv=null;if(es)es.close();show('scr-join')};
+$('logoutBtn').onclick=async()=>{try{await api('/api/logout')}catch{}localStorage.removeItem('nobiSession');sessionId=null;S=null;curConv=null;if(es)es.close();show('scr-join')};
 /* ---------- New message ---------- */
 function newMessage(){const others=S.users.filter(u=>u.id!==S.me.id);const sel=new Set();
  openSheet(`<h3>New message</h3><input type="text" id="nmSearch" placeholder="Search people">
@@ -392,7 +474,7 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
              :`<span class="translate-link" data-translate="${m.id}">Translate</span>`}}
   if(m.scheduled&&!m.unsent)inner+=' <span class="edited">(scheduled)</span>';
   if(m.edited&&!m.unsent)inner+=` <span class="edited">· Edited</span>`;
-  html+=`<div class="mrow ${me?'me':''}">${me?'':`<div class="mav">${initial(m.senderName)}</div>`}
+  html+=`<div class="mrow ${me?'me':''}" data-mrow="${m.id}"><span class="swipe-reply-ic">${icon('reply')}</span>${me?'':`<div class="mav">${initial(m.senderName)}</div>`}
    <div class="bub ${m.heart?'heart':''} ${m.vanish?'vanish':''} ${m.unsent?'unsent':''}" data-msg="${m.id}" title="${fmtTime(m.time)}">${inner}
    ${reacts.length?`<div class="react-badge">${reacts.map(([e,n])=>e+(n>1?n:'')).join(' ')}</div>`:''}</div></div>`;
   if(me&&i===msgs.length-1)html+=`<div class="seen">${m.seenBy&&m.seenBy.length?'Seen':'Sent'} · ${fmtTime(m.time)}</div>`;
@@ -418,13 +500,30 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
   audio.playbackRate=+b.dataset.speed;audio.preservesPitch=+b.dataset.speed>=1;
   b.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));audio.play()});
  // message actions: long-press / right-click / double-tap heart
- box.querySelectorAll('[data-msg]').forEach(el=>{const m=msgs.find(x=>x.id===el.dataset.msg);let timer=null,lastTap=0;
-  const start=e=>{timer=setTimeout(()=>msgActions(m),480)};
-  const cancel=()=>clearTimeout(timer);
-  el.addEventListener('touchstart',start,{passive:true});el.addEventListener('touchend',cancel);el.addEventListener('touchmove',cancel);
-  el.addEventListener('mousedown',start);el.addEventListener('mouseup',cancel);el.addEventListener('mouseleave',cancel);
+ box.querySelectorAll('[data-msg]').forEach(el=>{const m=msgs.find(x=>x.id===el.dataset.msg);let timer=null,lastTap=0,sx=0,sy=0,dx=0,swiping=false;
+  const rowEl=el.closest('.mrow');const swIc=rowEl?rowEl.querySelector('.swipe-reply-ic'):null;
+  const start=e=>{const t=e.touches?e.touches[0]:e;sx=t.clientX;sy=t.clientY;dx=0;swiping=false;
+   timer=setTimeout(()=>{if(!swiping)msgActions(m)},480)};
+  const move=e=>{const t=e.touches?e.touches[0]:e;dx=t.clientX-sx;const dy=Math.abs(t.clientY-sy);
+   if(dx>14&&dy<46){swiping=true;clearTimeout(timer);
+    const shift=Math.min(dx,84);el.style.transform='translateX('+shift+'px)';el.style.transition='none';
+    if(swIc){swIc.style.opacity=Math.min(1,dx/64);swIc.style.transform='translateY(-50%) scale('+(0.6+Math.min(0.55,dx/140))+')'}
+    if(dx>64&&navigator.vibrate&&!el._vib){el._vib=true;navigator.vibrate(12)}}};
+  const end=()=>{clearTimeout(timer);el.style.transition='transform .2s ease';el.style.transform='';
+   if(swIc)swIc.style.opacity=0;el._vib=false;
+   if(swiping&&dx>64&&!m.unsent){replyTo=m;updateReplyBar();$('msgInput').focus();toast('Replying to '+m.senderName)}
+   swiping=false;dx=0};
+  el.addEventListener('touchstart',start,{passive:true});el.addEventListener('touchmove',move,{passive:true});el.addEventListener('touchend',end);
+  el.addEventListener('mousedown',start);el.addEventListener('mousemove',move);el.addEventListener('mouseup',end);el.addEventListener('mouseleave',()=>{clearTimeout(timer)});
   el.addEventListener('contextmenu',e=>{e.preventDefault();msgActions(m)});
-  el.addEventListener('click',()=>{const now=Date.now();if(now-lastTap<320)api('/api/react',{msgId:m.id,emoji:'❤️'});lastTap=now});
+  el.addEventListener('click',()=>{const now=Date.now();
+   if(now-lastTap<320){api('/api/react',{msgId:m.id,emoji:'❤️'});
+    const bh=document.createElement('div');bh.className='big-heart';bh.innerHTML=icon('heart');
+    document.body.appendChild(bh);setTimeout(()=>bh.remove(),720);if(navigator.vibrate)navigator.vibrate(15)}
+   lastTap=now});
+  const badge=el.querySelector('.react-badge');
+  if(badge)longPress(badge,()=>{const list=m.reactionUsers||[];
+   openSheet('<h3>Reactions</h3>'+(list.length?list.map(r=>`<div class="row" style="padding:9px 2px"><div class="avwrap" style="width:42px;height:42px"><div class="ring noring" style="width:42px;height:42px"><div class="av" style="font-size:15px">${initial(r.name)}</div></div></div><div class="mid"><div class="nm">${esc(r.name)}</div></div><span style="font-size:21px">${r.emoji}</span></div>`).join(''):'<div class="empty">No reactions yet</div>'))});
  });
  if(document.getElementById('scr-thread').classList.contains('on')){
   const lastM=msgs[msgs.length-1];const key=curConv+':'+(lastM?lastM.id:'');
@@ -636,6 +735,22 @@ $('doodleBtn').onclick=()=>{if(!curConv)return;
  $('doodleSend').onclick=async()=>{if(!drawn){toast('Draw something first');return}
   const data=cv.toDataURL('image/jpeg',0.85);closeSheet();
   await api('/api/send',{convId:curConv,photo:data,text:'Drawing',vanish});renderThread(true)}};
+/* pull-to-refresh inbox */
+(()=>{const list=$('chatList');let sy=0,pulling=false;
+ list.addEventListener('touchstart',e=>{if(list.scrollTop<=0){sy=e.touches[0].clientY;pulling=true}},{passive:true});
+ list.addEventListener('touchmove',e=>{if(!pulling)return;const dy=e.touches[0].clientY-sy;
+  if(dy>0&&list.scrollTop<=0){$('pullHint').style.height=Math.min(dy*0.55,64)+'px';
+   $('pullHint').textContent=dy>90?'Release to refresh':'Pull to refresh'}},{passive:true});
+ list.addEventListener('touchend',async e=>{if(!pulling)return;pulling=false;
+  const dy=e.changedTouches[0].clientY-sy;$('pullHint').style.height='0px';
+  if(dy>90){$('pullHint').style.height='34px';$('pullHint').textContent='Refreshing...';
+   await api('/api/state');$('pullHint').style.height='0px';toast('Chats refreshed')}})})();
+/* swipe-back thread -> inbox (left edge) */
+(()=>{const scr=$('scr-thread');let sx=0,sy=0,edge=false;
+ scr.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY;edge=sx<28},{passive:true});
+ scr.addEventListener('touchend',e=>{if(!edge)return;const dx=e.changedTouches[0].clientX-sx;
+  const dy=Math.abs(e.changedTouches[0].clientY-sy);
+  if(dx>80&&dy<70){curConv=null;show('scr-inbox');renderInbox()}edge=false},{passive:true})})();
 boot();
 </script>
 </body></html>

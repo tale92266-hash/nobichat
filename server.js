@@ -3,18 +3,23 @@ const users=new Map(),sessions=new Map(),convs=new Map(),msgs=[],reactions=new M
 convs.set('room',{id:'room',type:'room',name:'Nobi Chat Room',members:[],created:Date.now(),theme:'default',pins:[]});
 const uid=()=>crypto.randomUUID();
 const SCHED_FILE=path.join(__dirname,'scheduled.json');
+const USERS_FILE=path.join(__dirname,'users.json');
+function saveUsers(){try{fs.writeFileSync(USERS_FILE,JSON.stringify([...users.values()].filter(u=>u.username).map(u=>({id:u.id,name:u.name,username:u.username,salt:u.salt,hash:u.hash,note:u.note||'',noteAt:u.noteAt||0}))))}catch{}}
+try{const savedU=JSON.parse(fs.readFileSync(USERS_FILE,'utf8'));
+ if(Array.isArray(savedU))for(const u of savedU)if(u&&u.id&&u.username){users.set(u.id,{...u,lastSeen:0});convs.get('room').members.push(u.id)}}catch{}
+function hashPw(pw,salt){return crypto.scryptSync(pw,salt,64).toString('hex')}
 function saveScheduled(){try{fs.writeFileSync(SCHED_FILE,JSON.stringify(scheduled))}catch{}}
 try{const saved=JSON.parse(fs.readFileSync(SCHED_FILE,'utf8'));
  if(Array.isArray(saved))for(const x of saved)if(x&&x.at>Date.now()-864e5)scheduled.push(x)}catch{}
-function pubUser(u){return{id:u.id,name:u.name,note:(u.note&&Date.now()-u.noteAt<864e5)?u.note:'',active:Date.now()-u.lastSeen<120000,lastSeen:u.lastSeen}}
+function pubUser(u){return{id:u.id,name:u.name,username:u.username||'',note:(u.note&&Date.now()-u.noteAt<864e5)?u.note:'',active:Date.now()-u.lastSeen<120000,lastSeen:u.lastSeen}}
 function convView(c,meId){const ms=msgs.filter(m=>m.convId===c.id&&!m.deleted);const last=ms[ms.length-1]||null;const rd=(reads.get(c.id)||{})[meId]||0;
  const unread=ms.filter(m=>m.senderId!==meId&&m.time>rd).length;
  const typ=Object.entries(typingMap.get(c.id)||{}).filter(([id,t])=>id!==meId&&Date.now()-t<4000).map(([id])=>users.get(id)?.name).filter(Boolean);
  let name=c.name;if(c.type==='dm'){const o=c.members.find(id=>id!==meId);name=users.get(o)?.name||'Chat'}
- return{id:c.id,type:c.type,name,members:c.members,unread,typing:typ,theme:c.theme||'default',pins:c.pins||[],adminId:c.adminId||null,last:last?{text:last.unsent?'Message unsent':last.heart?'Heart':last.poll?'Poll':last.voice?'Voice note':last.photo?'Photo':last.text,time:last.time,senderId:last.senderId}:null,updated:last?last.time:c.created}}
+ const pf=(c.prefs||{})[meId]||{};return{id:c.id,type:c.type,name,members:c.members,unread,typing:typ,theme:c.theme||'default',pins:c.pins||[],adminId:c.adminId||null,pinnedChat:!!pf.pin,muted:!!pf.mute,archived:!!pf.archive,last:last?{text:last.unsent?'Message unsent':last.heart?'Heart':last.poll?'Poll':last.voice?'Voice note':last.photo?'Photo':last.text,time:last.time,senderId:last.senderId}:null,updated:last?last.time:c.created}}
 function msgView(m,meId){const r=reactions.get(m.id)||{};const counts={};let mine=null;for(const[u,e]of Object.entries(r)){counts[e]=(counts[e]||0)+1;if(u===meId)mine=e}
  const rd=reads.get(m.convId)||{};const seenBy=Object.entries(rd).filter(([u,t])=>u!==m.senderId&&t>=m.time).map(([u])=>u);
- return{...m,senderName:users.get(m.senderId)?.name||'?',reactions:counts,myReaction:mine,seenBy,
+ return{...m,senderName:users.get(m.senderId)?.name||'?',reactions:counts,myReaction:mine,seenBy,reactionUsers:Object.entries(r).map(([u,e])=>({name:users.get(u)?.name||'?',emoji:e})),
  poll:m.poll?{question:m.poll.question,options:m.poll.options.map(o=>({text:o.text,votes:o.votes.length,mine:o.votes.includes(meId)}))}:null}}
 function state(meId){const myConvs=[...convs.values()].filter(c=>c.members.includes(meId));
  return{me:pubUser(users.get(meId)),users:[...users.values()].map(pubUser),
@@ -38,12 +43,39 @@ const server=http.createServer((req,res)=>{
   let d={};try{d=JSON.parse(b)}catch{}
   const json=(code,obj)=>{const body=JSON.stringify(obj);res.writeHead(code,{'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)});res.end(body)};
   const p=url.pathname;
+  if(p==='/api/signup'||p==='/api/login'){
+   const username=String(d.username||'').trim().toLowerCase().replace(/^@/,'');
+   if(!/^[a-z0-9_.]{3,20}$/.test(username))return json(400,{ok:false,error:'Username must be 3-20 letters, numbers, dot or underscore'});
+   const pw=String(d.password||'');
+   if(p==='/api/signup'){
+    const name=String(d.name||'').trim().slice(0,30);if(!name)return json(400,{ok:false,error:'Enter your name'});
+    if(pw.length<6)return json(400,{ok:false,error:'Password must be at least 6 characters'});
+    if([...users.values()].some(u=>u.username===username))return json(409,{ok:false,error:'Username already taken'});
+    const salt=crypto.randomBytes(16).toString('hex');
+    const user={id:uid(),name,username,salt,hash:hashPw(pw,salt),note:'',noteAt:0,lastSeen:Date.now()};
+    users.set(user.id,user);convs.get('room').members.push(user.id);saveUsers();
+    const tok=uid();sessions.set(tok,user.id);pushAll();
+    return json(200,{ok:true,sessionId:tok,state:state(user.id)})}
+   const user=[...users.values()].find(u=>u.username===username);
+   if(!user||!user.hash)return json(401,{ok:false,error:'No account with that username'});
+   const calc=Buffer.from(hashPw(pw,user.salt),'hex'),real=Buffer.from(user.hash,'hex');
+   if(calc.length!==real.length||!crypto.timingSafeEqual(calc,real))return json(401,{ok:false,error:'Wrong password'});
+   user.lastSeen=Date.now();if(!convs.get('room').members.includes(user.id))convs.get('room').members.push(user.id);
+   const tok=uid();sessions.set(tok,user.id);pushAll();
+   return json(200,{ok:true,sessionId:tok,state:state(user.id)})}
   if(p==='/api/join'){const name=String(d.name||'').trim().slice(0,30);if(!name)return json(400,{ok:false,error:'Name required'});
    if([...users.values()].some(u=>u.name.toLowerCase()===name.toLowerCase()))return json(409,{ok:false,error:'Name already taken, choose another'});
    const user={id:uid(),name,note:'',noteAt:0,lastSeen:Date.now()};users.set(user.id,user);sessions.set(user.id,user.id);
    convs.get('room').members.push(user.id);pushAll();return json(200,{ok:true,sessionId:user.id,state:state(user.id)})}
   const me=auth(d);if(!me)return json(401,{ok:false,error:'invalid session'});me.lastSeen=Date.now();
   if(p==='/api/state')return json(200,{ok:true,state:state(me.id)});
+  if(p==='/api/logout'){sessions.delete(d.sessionId);return json(200,{ok:true})}
+  if(p==='/api/conv-pref'){const c=convs.get(d.convId);if(!c||!c.members.includes(me.id))return json(403,{ok:false});
+   c.prefs=c.prefs||{};const pf=c.prefs[me.id]=c.prefs[me.id]||{};
+   if('pin'in d)pf.pin=!!d.pin;if('mute'in d)pf.mute=!!d.mute;if('archive'in d)pf.archive=!!d.archive;
+   if(d.markUnread){const ms=msgs.filter(m=>m.convId===c.id&&!m.deleted&&m.senderId!==me.id);
+    const r=reads.get(c.id)||{};r[me.id]=ms.length?ms[ms.length-1].time-1:0;reads.set(c.id,r)}
+   return json(200,{ok:true,state:state(me.id)})}
   if(p==='/api/dm'){const other=users.get(d.userId);if(!other||other.id===me.id)return json(400,{ok:false});
    let c=[...convs.values()].find(c=>c.type==='dm'&&c.members.includes(me.id)&&c.members.includes(other.id));
    if(!c){c={id:uid(),type:'dm',name:'',members:[me.id,other.id],created:Date.now(),theme:'default',pins:[]};convs.set(c.id,c)}
@@ -52,10 +84,10 @@ const server=http.createServer((req,res)=>{
    if(!ids.length)return json(400,{ok:false,error:'Select at least one person'});
    const c={id:uid(),type:'group',name:String(d.name||'').trim().slice(0,40)||'Group',members:[me.id,...ids],created:Date.now(),theme:'default',pins:[],adminId:me.id};
    convs.set(c.id,c);pushAll();return json(200,{ok:true,convId:c.id,state:state(me.id)})}
-  if(p==='/api/note'){me.note=String(d.text||'').trim().slice(0,60);me.noteAt=Date.now();pushAll();return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/note'){me.note=String(d.text||'').trim().slice(0,60);me.noteAt=Date.now();saveUsers();pushAll();return json(200,{ok:true,state:state(me.id)})}
   if(p==='/api/rename'){const name=String(d.name||'').trim().slice(0,30);if(!name)return json(400,{ok:false});
    if([...users.values()].some(u=>u.id!==me.id&&u.name.toLowerCase()===name.toLowerCase()))return json(409,{ok:false,error:'Name already taken'});
-   me.name=name;pushAll();return json(200,{ok:true,state:state(me.id)})}
+   me.name=name;saveUsers();pushAll();return json(200,{ok:true,state:state(me.id)})}
   if(p==='/api/group-add'||p==='/api/group-remove'||p==='/api/group-leave'){
    const c=convs.get(d.convId);
    if(!c||c.type!=='group')return json(400,{ok:false,error:'Not a group'});
