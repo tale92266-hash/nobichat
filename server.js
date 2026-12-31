@@ -4,25 +4,28 @@ convs.set('room',{id:'room',type:'room',name:'Nobi Chat Room',members:[],created
 const uid=()=>crypto.randomUUID();
 const SCHED_FILE=path.join(__dirname,'scheduled.json');
 const USERS_FILE=path.join(__dirname,'users.json');
-function saveUsers(){try{fs.writeFileSync(USERS_FILE,JSON.stringify([...users.values()].filter(u=>u.username).map(u=>({id:u.id,name:u.name,username:u.username,salt:u.salt,hash:u.hash,note:u.note||'',noteAt:u.noteAt||0}))))}catch{}}
+function saveUsers(){try{fs.writeFileSync(USERS_FILE,JSON.stringify([...users.values()].filter(u=>u.username).map(u=>({id:u.id,name:u.name,username:u.username,salt:u.salt,hash:u.hash,note:u.note||'',noteAt:u.noteAt||0,bio:u.bio||'',link:u.link||'',avatar:u.avatar||'',blocked:u.blocked||[],privacy:u.privacy||{online:true,seen:true,dm:'everyone'},accent:u.accent||'',wallpaper:u.wallpaper||''}))))}catch{}}
 try{const savedU=JSON.parse(fs.readFileSync(USERS_FILE,'utf8'));
  if(Array.isArray(savedU))for(const u of savedU)if(u&&u.id&&u.username){users.set(u.id,{...u,lastSeen:0});convs.get('room').members.push(u.id)}}catch{}
 function hashPw(pw,salt){return crypto.scryptSync(pw,salt,64).toString('hex')}
 function saveScheduled(){try{fs.writeFileSync(SCHED_FILE,JSON.stringify(scheduled))}catch{}}
 try{const saved=JSON.parse(fs.readFileSync(SCHED_FILE,'utf8'));
  if(Array.isArray(saved))for(const x of saved)if(x&&x.at>Date.now()-864e5)scheduled.push(x)}catch{}
-function pubUser(u){return{id:u.id,name:u.name,username:u.username||'',note:(u.note&&Date.now()-u.noteAt<864e5)?u.note:'',active:Date.now()-u.lastSeen<120000,lastSeen:u.lastSeen}}
+function pubUser(u,viewerId){const priv=u.privacy||{online:true,seen:true};const hideOnline=priv.online===false&&viewerId!==u.id;
+ return{id:u.id,name:u.name,username:u.username||'',bio:u.bio||'',link:u.link||'',avatar:u.avatar||'',note:(u.note&&Date.now()-u.noteAt<864e5)?u.note:'',active:hideOnline?false:Date.now()-u.lastSeen<120000,lastSeen:hideOnline?0:u.lastSeen}}
 function convView(c,meId){const ms=msgs.filter(m=>m.convId===c.id&&!m.deleted);const last=ms[ms.length-1]||null;const rd=(reads.get(c.id)||{})[meId]||0;
  const unread=ms.filter(m=>m.senderId!==meId&&m.time>rd).length;
  const typ=Object.entries(typingMap.get(c.id)||{}).filter(([id,t])=>id!==meId&&Date.now()-t<4000).map(([id])=>users.get(id)?.name).filter(Boolean);
  let name=c.name;if(c.type==='dm'){const o=c.members.find(id=>id!==meId);name=users.get(o)?.name||'Chat'}
  const pf=(c.prefs||{})[meId]||{};return{id:c.id,type:c.type,name,members:c.members,unread,typing:typ,theme:c.theme||'default',pins:c.pins||[],adminId:c.adminId||null,pinnedChat:!!pf.pin,muted:!!pf.mute,archived:!!pf.archive,last:last?{text:last.unsent?'Message unsent':last.heart?'Heart':last.poll?'Poll':last.voice?'Voice note':last.photo?'Photo':last.text,time:last.time,senderId:last.senderId}:null,updated:last?last.time:c.created}}
 function msgView(m,meId){const r=reactions.get(m.id)||{};const counts={};let mine=null;for(const[u,e]of Object.entries(r)){counts[e]=(counts[e]||0)+1;if(u===meId)mine=e}
- const rd=reads.get(m.convId)||{};const seenBy=Object.entries(rd).filter(([u,t])=>u!==m.senderId&&t>=m.time).map(([u])=>u);
+ const rd=reads.get(m.convId)||{};const seenBy=Object.entries(rd).filter(([u,t])=>u!==m.senderId&&t>=m.time&&(users.get(u)?.privacy?.seen!==false)).map(([u])=>u);
  return{...m,senderName:users.get(m.senderId)?.name||'?',reactions:counts,myReaction:mine,seenBy,reactionUsers:Object.entries(r).map(([u,e])=>({name:users.get(u)?.name||'?',emoji:e})),
  poll:m.poll?{question:m.poll.question,options:m.poll.options.map(o=>({text:o.text,votes:o.votes.length,mine:o.votes.includes(meId)}))}:null}}
 function state(meId){const myConvs=[...convs.values()].filter(c=>c.members.includes(meId));
- return{me:pubUser(users.get(meId)),users:[...users.values()].map(pubUser),
+ const meU=users.get(meId);
+ return{me:{...pubUser(meU,meId),blocked:meU.blocked||[],privacy:meU.privacy||{online:true,seen:true,dm:'everyone'},accent:meU.accent||'',wallpaper:meU.wallpaper||''},users:[...users.values()].map(u=>pubUser(u,meId)),
+ myPhotos:msgs.filter(m=>m.senderId===meId&&m.photo&&!m.deleted&&!m.unsent).slice(-60).reverse().map(m=>({id:m.id,photo:m.photo,time:m.time,convId:m.convId})),
  convs:myConvs.map(c=>convView(c,meId)).sort((a,b)=>b.updated-a.updated),
  messages:msgs.filter(m=>!m.deleted&&myConvs.some(c=>c.id===m.convId)).slice(-500).map(m=>msgView(m,meId)),
  pinned:msgs.filter(m=>!m.deleted&&myConvs.some(c=>(c.pins||[]).includes(m.id))).map(m=>msgView(m,meId)),
@@ -77,6 +80,8 @@ const server=http.createServer((req,res)=>{
     const r=reads.get(c.id)||{};r[me.id]=ms.length?ms[ms.length-1].time-1:0;reads.set(c.id,r)}
    return json(200,{ok:true,state:state(me.id)})}
   if(p==='/api/dm'){const other=users.get(d.userId);if(!other||other.id===me.id)return json(400,{ok:false});
+   if(other.privacy?.dm==='nobody')return json(403,{ok:false,error:'This person is not accepting new messages'});
+   if((other.blocked||[]).includes(me.id))return json(403,{ok:false,error:'You cannot message this person'});
    let c=[...convs.values()].find(c=>c.type==='dm'&&c.members.includes(me.id)&&c.members.includes(other.id));
    if(!c){c={id:uid(),type:'dm',name:'',members:[me.id,other.id],created:Date.now(),theme:'default',pins:[]};convs.set(c.id,c)}
    pushAll();return json(200,{ok:true,convId:c.id,state:state(me.id)})}
@@ -103,14 +108,37 @@ const server=http.createServer((req,res)=>{
    else{if(target.id===me.id)return json(400,{ok:false,error:'Use Leave group for yourself'});
     c.members=c.members.filter(id=>id!==target.id)}
    pushAll();return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/profile'){
+   if(d.name!==undefined){const name=String(d.name).trim().slice(0,30);if(!name)return json(400,{ok:false,error:'Name required'});
+    if([...users.values()].some(u=>u.id!==me.id&&u.name.toLowerCase()===name.toLowerCase()))return json(409,{ok:false,error:'Name already taken'});me.name=name}
+   if(d.username!==undefined&&me.username){const un=String(d.username).trim().toLowerCase().replace(/^@/,'');
+    if(!/^[a-z0-9_.]{3,20}$/.test(un))return json(400,{ok:false,error:'Username must be 3-20 letters, numbers, dot or underscore'});
+    if([...users.values()].some(u=>u.id!==me.id&&u.username===un))return json(409,{ok:false,error:'Username already taken'});me.username=un}
+   if(d.bio!==undefined)me.bio=String(d.bio).trim().slice(0,150);
+   if(d.link!==undefined){let link=String(d.link).trim().slice(0,120);if(link&&!/^https?:\/\//i.test(link))link='https://'+link;me.link=link}
+   if(d.avatar!==undefined){const av=String(d.avatar||'');
+    if(av&&!(av.startsWith('data:image/')&&av.length<900000))return json(400,{ok:false,error:'Photo too large'});
+    me.avatar=av}
+   saveUsers();pushAll();return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/privacy'){me.privacy=me.privacy||{online:true,seen:true};
+   if('online'in d)me.privacy.online=!!d.online;if('seen'in d)me.privacy.seen=!!d.seen;if(d.dm==='everyone'||d.dm==='nobody')me.privacy.dm=d.dm;
+   saveUsers();pushAll();return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/prefs'){if(typeof d.accent==='string')me.accent=d.accent.slice(0,20);if(typeof d.wallpaper==='string')me.wallpaper=d.wallpaper.slice(0,20);saveUsers();return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/block'){const target=users.get(d.userId);if(!target||target.id===me.id)return json(400,{ok:false});
+   me.blocked=me.blocked||[];const on=d.block!==false;
+   me.blocked=on?[...new Set([...me.blocked,target.id])]:me.blocked.filter(id=>id!==target.id);
+   saveUsers();pushAll();return json(200,{ok:true,state:state(me.id)})}
   const conv=convs.get(d.convId);
   if(p==='/api/typing'){if(conv&&conv.members.includes(me.id)){const t=typingMap.get(conv.id)||{};if(d.on)t[me.id]=Date.now();else delete t[me.id];typingMap.set(conv.id,t);pushToMembers(conv.id)}return json(200,{ok:true})}
-  if(p==='/api/seen'){if(conv&&conv.members.includes(me.id)){const r=reads.get(conv.id)||{};r[me.id]=Date.now();reads.set(conv.id,r);
+  if(p==='/api/seen'){if(conv&&conv.members.includes(me.id)){if(me.privacy?.seen!==false){const r=reads.get(conv.id)||{};r[me.id]=Date.now();reads.set(conv.id,r)}
     // vanish: dusre ke vanish messages seen hote hi gayab
     const seenIds=Array.isArray(d.seenIds)?new Set(d.seenIds.map(String)):null;
     for(const m of msgs)if(m.convId===conv.id&&m.vanish&&!m.deleted&&m.senderId!==me.id&&(!seenIds||seenIds.has(m.id)))m.deleted=true;
     pushToMembers(conv.id)}return json(200,{ok:true})}
   if(p==='/api/send'){if(!conv||!conv.members.includes(me.id))return json(403,{ok:false});
+   if(conv.type==='dm'){const oid=conv.members.find(id=>id!==me.id);const ou=users.get(oid);
+    if((me.blocked||[]).includes(oid))return json(403,{ok:false,error:'You blocked this person — unblock to message'});
+    if(ou&&(ou.blocked||[]).includes(me.id))return json(403,{ok:false,error:'You cannot message this person'})}
    const text=String(d.text||'').trim().slice(0,2000);const voice=typeof d.voice==='string'&&d.voice.startsWith('data:audio/')&&d.voice.length<2e6?d.voice:null;
    const photo=typeof d.photo==='string'&&d.photo.startsWith('data:image/')&&d.photo.length<2e6?d.photo:null;
    let poll=null;if(d.poll&&d.poll.question&&Array.isArray(d.poll.options)){const opts=d.poll.options.map(o=>String(o).trim().slice(0,60)).filter(Boolean).slice(0,6);
