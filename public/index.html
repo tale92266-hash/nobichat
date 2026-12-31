@@ -476,6 +476,102 @@ async function api(p,d={}){const r=await fetch(p,{method:'POST',headers:{'Conten
  if(j.state)applyState(j.state);return j}
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));$(id).classList.add('on');
  if(id==='scr-profile'){const sc=$(id).querySelector('.scroll');if(sc)sc.scrollTop=0}}
+/* ---------- Sheets / note / story / chat lock (restored: ek render error poori app na roke) ---------- */
+function openSheet(html){const bg=$('sheetBg'),box=$('sheetBox');if(!bg||!box)return;
+ box.innerHTML=html;bg.classList.add('on');box.scrollTop=0}
+function closeSheet(){const bg=$('sheetBg');if(bg)bg.classList.remove('on')}
+$('sheetBg').addEventListener('click',e=>{if(e.target===$('sheetBg'))closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSheet();closeStory()}});
+function shareNote(){if(!S)return;openSheet(`<h3>Share a note</h3>
+ <input type="text" id="noteText" placeholder="What's on your mind?" maxlength="60" value="${esc(S.me.note||'')}">
+ <button class="primary" style="max-width:none" id="noteGo">Share</button>
+ ${S.me.note?'<button class="pbtn" style="width:100%" id="noteClear">Clear note</button>':''}
+ <p style="color:var(--muted2);font-size:12px;text-align:center">Friends see your note for 24 hours.</p>`);
+ $('noteGo').onclick=async()=>{const j=await api('/api/note',{text:$('noteText').value.trim()});
+  if(j.ok){closeSheet();toast('Note shared')}else toast(j.error||'Failed')};
+ const nc=$('noteClear');if(nc)nc.onclick=async()=>{await api('/api/note',{text:''});closeSheet();toast('Note cleared')}}
+function addStorySheet(){if(!S)return;let photoData=null,aud='everyone';
+ openSheet(`<h3>Add to story</h3>
+ <div id="storyPrev" style="display:none;margin-bottom:12px"><img id="storyPrevImg" style="width:100%;border-radius:14px" alt="Story preview"></div>
+ <input type="text" id="storyText" placeholder="Write something..." maxlength="200">
+ <label class="pbtn" style="display:block;text-align:center;cursor:pointer">Choose photo<input type="file" id="storyFile" accept="image/*" style="display:none"></label>
+ <div style="display:flex;gap:8px;margin:10px 0">
+ <button class="pbtn" style="margin:0;flex:1" id="audAll">Everyone</button>
+ <button class="pbtn" style="margin:0;flex:1" id="audClose">Close friends</button></div>
+ <button class="primary" style="max-width:none" id="storyGo">Share story</button>`);
+ const paint=()=>{$('audAll').style.background=aud==='everyone'?'var(--accent)':'var(--surface)';
+  $('audClose').style.background=aud==='close'?'#2ee66b':'var(--surface)'};
+ paint();
+ $('audAll').onclick=()=>{aud='everyone';paint()};
+ $('audClose').onclick=()=>{aud='close';paint()};
+ $('storyFile').onchange=()=>{const f=$('storyFile').files[0];if(!f)return;
+  const r=new FileReader();r.onload=()=>{photoData=r.result;
+   $('storyPrevImg').src=photoData;$('storyPrev').style.display='block'};r.readAsDataURL(f)};
+ $('storyGo').onclick=async()=>{const text=$('storyText').value.trim();
+  if(!text&&!photoData){toast('Add text or a photo');return}
+  const j=await api('/api/story-add',{text,photo:photoData,audience:aud});
+  if(j.ok){closeSheet();toast('Story shared')}else toast(j.error||'Story failed')}}
+let storyList=[],storyIdx=0,storyTimer=null;
+function closeStory(){const ov=$('storyOv');if(ov)ov.classList.remove('on');clearTimeout(storyTimer)}
+function openStory(userId){if(!S)return;
+ storyList=(S.stories||[]).filter(st=>st.userId===userId).sort((a,b)=>a.time-b.time);
+ if(!storyList.length){toast('No story');return}
+ storyIdx=0;$('storyOv').classList.add('on');drawStory()}
+function drawStory(){const st=storyList[storyIdx];if(!st){closeStory();return}
+ clearTimeout(storyTimer);
+ $('storyBars').innerHTML=storyList.map((x,i)=>`<i class="${i<storyIdx?'done':i===storyIdx?'now':''}"><b></b></i>`).join('');
+ const u=userById(st.userId);
+ $('storyAv').innerHTML=avInner(u||{name:st.name,avatar:st.avatar});
+ $('storyName').textContent=st.userId===S.me.id?'Your story':st.name;
+ $('storyTime').textContent=fmtTime(st.time);
+ $('storyAud').textContent=st.audience==='close'?'Close friends':'';
+ $('storyBody').innerHTML=(st.photo?`<img src="${st.photo}" alt="Story photo">`:'')
+  +(st.text?`<div class="story-txt">${esc(st.text)}</div>`:'');
+ const mine=st.userId===S.me.id;
+ $('storyFoot').style.display=mine?'none':'flex';
+ $('storyViewersBtn').style.display=mine?'':'none';
+ $('storyViewersBtn').innerHTML=icon('eye');
+ $('storyClose').innerHTML=icon('x');
+ if(!mine&&!st.viewed)api('/api/story-view',{storyId:st.id});
+ storyTimer=setTimeout(()=>{storyIdx++;drawStory()},5000)}
+$('storyClose').onclick=closeStory;
+$('storyBody').addEventListener('click',e=>{const r=$('storyBody').getBoundingClientRect();
+ if(e.clientX-r.left<r.width*0.35){storyIdx=Math.max(0,storyIdx-1)}else storyIdx++;drawStory()});
+$('storyViewersBtn').onclick=()=>{const st=storyList[storyIdx];if(!st)return;clearTimeout(storyTimer);
+ const list=st.viewers||[];
+ openSheet('<h3>Story viewers</h3>'+(list.length?list.map(v=>`<div class="row" style="padding:8px 2px"><div class="avwrap" style="width:42px;height:42px"><div class="ring noring" style="width:42px;height:42px"><div class="av" style="font-size:15px">${initial(v.name)}</div></div></div><div class="mid"><div class="nm">${esc(v.name)}</div><div class="pv">${v.username?'@'+esc(v.username):''}</div></div></div>`).join('')
+ :'<div class="empty">No views yet.</div>'))};
+/* Chat lock PIN: sirf isi device par, hash localStorage me */
+const unlockedChats=new Set();
+function chatLocks(){try{return JSON.parse(localStorage.nobiChatLocks||'{}')}catch(e){return{}}}
+function isChatLocked(id){return!!chatLocks()[id]}
+function pinHash(pin){let h=5381;const s='nobi:'+pin;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;return String(h)}
+function pinPrompt(convId,onOk){openSheet(`<h3>Locked chat</h3>
+ <p style="color:var(--muted);font-size:13.5px">Enter your 4-digit PIN to open this chat.</p>
+ <input type="text" id="pinIn" inputmode="numeric" maxlength="4" placeholder="PIN" style="text-align:center;letter-spacing:8px;font-size:20px">
+ <button class="primary" style="max-width:none" id="pinGo">Unlock</button>`);
+ $('pinGo').onclick=()=>{if(pinHash($('pinIn').value.trim())===chatLocks()[convId]){closeSheet();onOk()}
+  else toast('Wrong PIN')};
+ $('pinIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('pinGo').click()});
+ setTimeout(()=>$('pinIn').focus(),300)}
+function toggleChatLock(c){const locks=chatLocks();
+ if(locks[c.id]){openSheet(`<h3>Remove chat lock</h3>
+  <input type="text" id="pinIn" inputmode="numeric" maxlength="4" placeholder="Current PIN" style="text-align:center;letter-spacing:8px;font-size:20px">
+  <button class="primary" style="max-width:none" id="pinGo">Remove lock</button>`);
+  $('pinGo').onclick=()=>{if(pinHash($('pinIn').value.trim())!==locks[c.id]){toast('Wrong PIN');return}
+   delete locks[c.id];localStorage.nobiChatLocks=JSON.stringify(locks);unlockedChats.delete(c.id);
+   closeSheet();toast('Chat lock removed');renderInbox()};return}
+ openSheet(`<h3>Lock chat with PIN</h3>
+ <p style="color:var(--muted);font-size:13.5px">Set a 4-digit PIN. It stays on this device only.</p>
+ <input type="text" id="pinIn" inputmode="numeric" maxlength="4" placeholder="New PIN" style="text-align:center;letter-spacing:8px;font-size:20px">
+ <button class="primary" style="max-width:none" id="pinGo">Lock chat</button>`);
+ $('pinGo').onclick=()=>{const pin=$('pinIn').value.trim();
+  if(!/^\d{4}$/.test(pin)){toast('PIN must be 4 digits');return}
+  locks[c.id]=pinHash(pin);localStorage.nobiChatLocks=JSON.stringify(locks);unlockedChats.delete(c.id);
+  closeSheet();toast('Chat locked');renderInbox()}}
+/* Naam tap: inbox naam -> profile, profile naam -> edit */
+$('myNameHdr').style.cursor='pointer';
+$('myNameHdr').onclick=()=>show('scr-profile');
 function fmtTime(t){const d=new Date(t),now=new Date();const same=d.toDateString()===now.toDateString();
  if(same)return d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
  if(now-d<7*864e5)return d.toLocaleDateString([],{weekday:'short'});
@@ -558,6 +654,7 @@ document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{curConv=null;s
 function userById(id){return S?.users.find(u=>u.id===id)}
 function renderInbox(){if(!S)return;$('myNameHdr').textContent=S.me.username?'@'+S.me.username:S.me.name;
  const q=($('inboxSearch').value||'').toLowerCase();
+ try{
  // Notes row: apna note pehle, phir doston ke notes
  const noted=S.users.filter(u=>u.id!==S.me.id&&u.note);
  const storyUsers=[];const seenSU=new Set();
@@ -580,6 +677,7 @@ function renderInbox(){if(!S)return;$('myNameHdr').textContent=S.me.username?'@'
  document.querySelectorAll('[data-story-user]').forEach(el=>el.onclick=()=>openStory(el.dataset.storyUser));
  $('myNote').onclick=shareNote;
  document.querySelectorAll('[data-note-user]').forEach(el=>el.onclick=()=>openDM(el.dataset.noteUser));
+ }catch(e){console.error(e)}
  const convs=S.convs.filter(c=>(!q||c.name.toLowerCase().includes(q))&&(!c.archived||q)).sort((a,b)=>(b.pinnedChat-a.pinnedChat)||(b.updated-a.updated));
  $('chatList').innerHTML=convs.length?convs.map(c=>{
   const other=c.type==='dm'?userById(c.members.find(id=>id!==S.me.id)):null;
