@@ -214,7 +214,7 @@ function applyState(st){S=st;renderInbox();renderPeople();renderProfile();if(cur
 function connectSSE(){if(es)es.close();es=new EventSource('/events?sessionId='+encodeURIComponent(sessionId));
  es.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==='state')applyState(d.state)}}
 async function boot(){if(sessionId){const j=await api('/api/state');if(j.ok){show('scr-inbox');connectSSE();return}sessionId=null;localStorage.removeItem('nobiSession')}show('scr-join')}
-$('joinBtn').onclick=async()=>{const name=$('joinName').value.trim();if(!name){$('joinErr').textContent='Naam daalo pehle';return}
+$('joinBtn').onclick=async()=>{const name=$('joinName').value.trim();if(!name){$('joinErr').textContent='Enter your name first';return}
  const r=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});
  const j=await r.json();if(!j.ok){$('joinErr').textContent=j.error||'Join failed';return}
  sessionId=j.sessionId;localStorage.nobiSession=sessionId;applyState(j.state);show('scr-inbox');connectSSE()};
@@ -334,7 +334,7 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
   else{if(m.photo)inner+=`<img src="${m.photo}" alt="Photo">`;
    if(m.voice)inner+=`<audio controls preload="metadata" src="${m.voice}"></audio><div class="speedrow"><button data-speed="0.7">Deep</button><button data-speed="1" class="on">1x</button><button data-speed="1.5">1.5x</button><button data-speed="2">2x</button></div>`;
    if(m.text)inner+=esc(m.text).replace(/\n/g,'<br>');
-   if(m.text&&m.text.trim().length>1){const tr=translations[m.id];
+   if(m.text&&!m.photo&&!m.voice&&m.text.trim().length>1){const tr=translations[m.id];
     inner+=tr?`<div class="translated">${esc(tr)}</div><span class="translate-link" data-translate="${m.id}">Hide translation</span>`
              :`<span class="translate-link" data-translate="${m.id}">Translate</span>`}}
   if(m.scheduled&&!m.unsent)inner+=' <span class="edited">🕐</span>';
@@ -395,7 +395,7 @@ function msgActions(m){const me=m.senderId===S.me.id;
   $('editInput').focus();$('editSave').onclick=async()=>{const j=await api('/api/edit',{msgId:m.id,text:$('editInput').value});
    if(j.ok)closeSheet();else toast(j.error||'Edit failed')}};
  const del=$('actDelete');if(del)del.onclick=()=>{openSheet(`<h3>Unsend message?</h3>
-  <p style="color:#a8a8a8;font-size:14px;line-height:1.5">Ye message sabke liye hat jayega. Dusre ko sirf "unsent a message" dikhega.</p>
+  <p style="color:#a8a8a8;font-size:14px;line-height:1.5">This message will be removed for everyone. Others will only see "unsent a message".</p>
   <button class="primary" style="max-width:none;background:#ff3b30" id="unsendGo">Unsend for everyone</button>
   <button class="pbtn" id="unsendCancel">Cancel</button>`);
   $('unsendCancel').onclick=closeSheet;
@@ -459,7 +459,7 @@ $('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
   const j=await api('/api/group-remove',{convId:curConv,userId:b.dataset.remove});
   if(j.ok){closeSheet();toast('Removed from group')}else toast(j.error||'Failed')});
  const gab=$('groupAddBtn');if(gab)gab.onclick=()=>{const outsiders=S.users.filter(u=>!c.members.includes(u.id));
-  if(!outsiders.length){toast('Sab log already group me hain');return}
+  if(!outsiders.length){toast('Everyone is already in the group');return}
   openSheet('<h3>Add people</h3>'+outsiders.map(u=>`<div class="row" style="padding:8px 2px" data-add="${u.id}">
    <div class="avwrap" style="width:46px;height:46px"><div class="ring ${u.active?'':'noring'}" style="width:46px;height:46px"><div class="av" style="font-size:17px">${initial(u.name)}</div></div></div>
    <div class="mid"><div class="nm">${esc(u.name)}</div><div class="pv">${u.active?'Active now':'Offline'}</div></div>
@@ -468,7 +468,7 @@ $('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
    const j=await api('/api/group-add',{convId:curConv,userId:el.dataset.add});
    if(j.ok){closeSheet();toast('Added to group')}else toast(j.error||'Failed')})};
  const glb=$('groupLeaveBtn');if(glb)glb.onclick=()=>{openSheet(`<h3>Leave group?</h3>
-  <p style="color:#a8a8a8;font-size:14px">Tum is group se bahar ho jaoge.</p>
+  <p style="color:#a8a8a8;font-size:14px">You will leave this group.</p>
   <button class="primary" style="max-width:none;background:#ff3b30" id="leaveGo">Leave group</button>
   <button class="pbtn" id="leaveCancel">Cancel</button>`);
   $('leaveCancel').onclick=closeSheet;
@@ -476,7 +476,7 @@ $('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
    closeSheet();if(j.ok){curConv=null;show('scr-inbox');renderInbox();toast('Left the group')}else toast(j.error||'Failed')}};
  $('vanishToggle').onclick=()=>{vanish=!vanish;closeSheet();toast(vanish?'Vanish mode ON — messages disappear after seen 👻':'Vanish mode OFF')};
  $('themeBtn').onclick=()=>{const names={default:'Default',sunset:'Sunset',ocean:'Ocean',forest:'Forest',royal:'Royal',rose:'Rose',midnight:'Midnight',peach:'Peach'};
-  openSheet('<h3>🎨 Chat theme</h3><p style="color:#a8a8a8;font-size:13px;margin:-6px 0 12px">Theme dono taraf dikhega.</p><div class="theme-grid">'
+  openSheet('<h3>🎨 Chat theme</h3><p style="color:#a8a8a8;font-size:13px;margin:-6px 0 12px">The theme will show for everyone.</p><div class="theme-grid">'
   +Object.keys(THEMES).map(t=>`<div class="theme-opt ${(c.theme||'default')===t?'on':''}" data-theme="${t}" style="background:${THEMES[t]||'#262626'}">${names[t]}</div>`).join('')+'</div>');
   document.querySelectorAll('[data-theme]').forEach(el=>el.onclick=async()=>{
    const j=await api('/api/theme',{convId:curConv,theme:el.dataset.theme});
@@ -486,7 +486,7 @@ $('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
   <input type="text" id="pollO3" placeholder="Option 3 (optional)" maxlength="60">
   <button class="primary" style="max-width:none" id="pollGo">Send poll</button>`);
   $('pollGo').onclick=async()=>{const q=$('pollQ').value.trim(),opts=[$('pollO1').value,$('pollO2').value,$('pollO3').value].map(s=>s.trim()).filter(Boolean);
-   if(!q||opts.length<2){toast('Question + kam se kam 2 options');return}
+   if(!q||opts.length<2){toast('Add a question and at least 2 options');return}
    closeSheet();await api('/api/send',{convId:curConv,poll:{question:q,options:opts}});renderThread(true)}};
 };
 /* photo */
@@ -531,9 +531,13 @@ $('clockBtn').onclick=()=>{if(!curConv)return;const draft=msgInput.value.trim();
  <input type="datetime-local" id="schedAt" value="${val}" style="width:100%;background:#262626;border:1px solid #363636;color:#fff;border-radius:11px;padding:13px 14px;font-size:15px;outline:none;margin-bottom:10px;color-scheme:dark">
  <button class="primary" style="max-width:none" id="schedGo">Schedule</button>`);
  let quickSec=0;
+ const fmtLocal=t=>{const x=new Date(t);return x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate())+'T'+pad(x.getHours())+':'+pad(x.getMinutes())};
  document.querySelectorAll('[data-quick]').forEach(b=>b.onclick=()=>{quickSec=+b.dataset.quick;
+  $('schedAt').value=fmtLocal(Date.now()+quickSec*1000);
   document.querySelectorAll('[data-quick]').forEach(x=>x.style.background=x===b?'#0095f6':'#262626')});
- $('schedGo').onclick=async()=>{const text=$('schedText').value.trim();if(!text){toast('Message likho pehle');return}
+ $('schedAt').addEventListener('input',()=>{quickSec=0;
+  document.querySelectorAll('[data-quick]').forEach(x=>x.style.background='#262626')});
+ $('schedGo').onclick=async()=>{const text=$('schedText').value.trim();if(!text){toast('Write a message first');return}
   const at=quickSec?Date.now()+quickSec*1000:new Date($('schedAt').value).getTime();
   const j=await api('/api/schedule',{convId:curConv,text,at,vanish,replyToId:replyTo?replyTo.id:null});
   if(j.ok){closeSheet();msgInput.value='';autoGrow();replyTo=null;updateReplyBar();
@@ -560,7 +564,7 @@ $('doodleBtn').onclick=()=>{if(!curConv)return;
  document.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{ctx.strokeStyle=b.dataset.color;
   document.querySelectorAll('[data-color]').forEach(x=>x.style.borderColor=x===b?'#fff':'#555')});
  $('doodleClear').onclick=()=>{ctx.fillStyle='#ffffff';ctx.fillRect(0,0,cv.width,cv.height);drawn=false};
- $('doodleSend').onclick=async()=>{if(!drawn){toast('Pehle kuch draw karo');return}
+ $('doodleSend').onclick=async()=>{if(!drawn){toast('Draw something first');return}
   const data=cv.toDataURL('image/jpeg',0.85);closeSheet();
   await api('/api/send',{convId:curConv,photo:data,text:'🎨 Drawing',vanish});renderThread(true)}};
 boot();
