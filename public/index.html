@@ -1,192 +1,204 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Nobi Chat</title>
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100dvh;background:#000;color:#f5f5f5;font-family:-apple-system,Inter,system-ui,sans-serif;overscroll-behavior:none}
-#app{max-width:520px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;background:#000;position:relative}
+:root{--bg:#000;--text:#f5f5f5;--surface:#262626;--surface2:#1c1c1e;--surface3:#141414;--muted:#a8a8a8;--muted2:#8e8e8e;--border:#262626;--border2:#363636;--join-bg:radial-gradient(600px 400px at 50% -10%,#3b1d5e,#000 65%);--bubble:#262626;--scheme:dark}
+html[data-theme=light]{--bg:#fff;--text:#111;--surface:#efefef;--surface2:#fff;--surface3:#f5f5f5;--muted:#555;--muted2:#777;--border:#dbdbdb;--border2:#dbdbdb;--join-bg:radial-gradient(600px 400px at 50% -10%,#f3e8ff,#fff 65%);--bubble:#efefef;--scheme:light}
+svg.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.iconbtn svg.ic,.cbtn svg.ic{width:25px;height:25px}.nav svg.ic{width:26px;height:26px}
+.act svg.ic{width:20px;height:20px;vertical-align:-4px;margin-right:10px}
+.search svg.ic{width:18px;height:18px;color:var(--muted2)}
+.logo svg.ic{width:48px;height:48px;color:#fff;stroke-width:1.6}
+.empty svg.ic{width:56px;height:56px;color:var(--muted2)}
+.av svg.ic{width:55%;height:55%;color:#fff}
+.pinbar svg.ic{width:17px;height:17px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100dvh;background:var(--bg);color:var(--text);font-family:-apple-system,Inter,system-ui,sans-serif;overscroll-behavior:none}
+#app{max-width:520px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;background:var(--bg);position:relative}
 button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 .screen{display:none;flex-direction:column;height:100dvh;min-height:0}.screen.on{display:flex}
 /* Join */
-#join{align-items:center;justify-content:center;padding:28px;text-align:center;background:radial-gradient(600px 400px at 50% -10%,#3b1d5e,#000 65%)}
+#join{align-items:center;justify-content:center;padding:28px;text-align:center;background:var(--join-bg)}
 .logo{width:92px;height:92px;border-radius:28px;background:linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5);display:grid;place-items:center;font-size:44px;margin-bottom:18px;box-shadow:0 12px 40px #d6297655}
-#join h1{font-size:34px;margin:0 0 6px;letter-spacing:-.5px}#join p{color:#a8a8a8;margin:0 0 28px;font-size:14px}
-#join input{width:100%;max-width:320px;background:#1c1c1e;border:1px solid #333;color:#fff;border-radius:12px;padding:15px 16px;font-size:16px;outline:none;text-align:center}
+#join h1{font-size:34px;margin:0 0 6px;letter-spacing:-.5px}#join p{color:var(--muted);margin:0 0 28px;font-size:14px}
+#join input{width:100%;max-width:320px;background:var(--surface);border:1px solid var(--border2);color:var(--text);border-radius:12px;padding:15px 16px;font-size:16px;outline:none;text-align:center}
 #join input:focus{border-color:#d62976}
 .primary{width:100%;max-width:320px;margin-top:14px;background:linear-gradient(45deg,#fa7e1e,#d62976,#962fbf);color:#fff;border:0;border-radius:12px;padding:15px;font-size:16px;font-weight:700}
 .err{color:#ff5c5c;font-size:13px;min-height:18px;margin-top:10px}
 /* Headers */
-.hdr{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid #262626;flex:none;background:#000}
+.hdr{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--border);flex:none;background:var(--bg)}
 .hdr h2{font-size:21px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.iconbtn{background:none;border:0;color:#fff;font-size:22px;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;flex:none}
-.search{margin:10px 16px 4px;background:#262626;border-radius:11px;display:flex;align-items:center;padding:0 12px;gap:8px;flex:none}
-.search input{flex:1;background:none;border:0;color:#fff;padding:11px 0;font-size:15px;outline:none;min-width:0}
+.iconbtn{background:none;border:0;color:var(--text);font-size:22px;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;flex:none}
+.search{margin:10px 16px 4px;background:var(--surface);border-radius:11px;display:flex;align-items:center;padding:0 12px;gap:8px;flex:none}
+.search input{flex:1;background:none;border:0;color:var(--text);padding:11px 0;font-size:15px;outline:none;min-width:0}
 .scroll{flex:1;overflow-y:auto;min-height:0;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
 /* Notes */
 .notes{display:flex;gap:16px;padding:16px 16px 8px;overflow-x:auto;scrollbar-width:none;flex:none}.notes::-webkit-scrollbar{display:none}
 .note{text-align:center;width:72px;flex:none;cursor:pointer}
-.note .bubble-note{background:#262626;border-radius:14px;padding:7px 8px;font-size:11px;line-height:1.25;min-height:30px;display:flex;align-items:center;justify-content:center;word-break:break-word;position:relative;margin-bottom:6px}
-.note .bubble-note:after{content:'';position:absolute;bottom:-4px;left:16px;width:9px;height:9px;background:#262626;border-radius:50%}
+.note .bubble-note{background:var(--surface);border-radius:14px;padding:7px 8px;font-size:11px;line-height:1.25;min-height:30px;display:flex;align-items:center;justify-content:center;word-break:break-word;position:relative;margin-bottom:6px}
+.note .bubble-note:after{content:'';position:absolute;bottom:-4px;left:16px;width:9px;height:9px;background:var(--surface);border-radius:50%}
 .avwrap{position:relative;width:62px;height:62px;margin:0 auto}
 .ring{width:62px;height:62px;border-radius:50%;padding:2.5px;background:linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf)}
-.ring.noring{background:#333}
-.av{width:100%;height:100%;border-radius:50%;background:linear-gradient(135deg,#6d5cff,#00c2ff);display:grid;place-items:center;font-weight:700;font-size:22px;border:2.5px solid #000;color:#fff}
-.dot{position:absolute;right:1px;bottom:1px;width:15px;height:15px;background:#2ee66b;border:2.5px solid #000;border-radius:50%}
-.note small{display:block;margin-top:5px;color:#dbdbdb;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ring.noring{background:var(--border2)}
+.av{width:100%;height:100%;border-radius:50%;background:linear-gradient(135deg,#6d5cff,#00c2ff);display:grid;place-items:center;font-weight:700;font-size:22px;border:2.5px solid var(--bg);color:#fff}
+.dot{position:absolute;right:1px;bottom:1px;width:15px;height:15px;background:#2ee66b;border:2.5px solid var(--bg);border-radius:50%}
+.note small{display:block;margin-top:5px;color:var(--text);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sec{padding:14px 16px 6px;font-weight:700;font-size:15px;display:flex;justify-content:space-between}.sec span{color:#0095f6;font-size:13px;font-weight:600;cursor:pointer}
 /* Chat list */
-.row{display:flex;align-items:center;gap:13px;padding:9px 16px;cursor:pointer}.row:active{background:#141414}
+.row{display:flex;align-items:center;gap:13px;padding:9px 16px;cursor:pointer}.row:active{background:var(--surface3)}
 .row .avwrap{width:56px;height:56px;margin:0}.row .ring{width:56px;height:56px}.row .av{font-size:20px}
 .row .mid{flex:1;min-width:0}.row .nm{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row .pv{font-size:13.5px;color:#a8a8a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-.row.unread .nm{font-weight:700}.row.unread .pv{color:#fff;font-weight:600}
+.row .pv{font-size:13.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.row.unread .nm{font-weight:700}.row.unread .pv{color:var(--text);font-weight:600}
 .badge{background:#0095f6;color:#fff;font-size:11px;font-weight:700;min-width:20px;height:20px;border-radius:99px;display:grid;place-items:center;padding:0 6px;flex:none}
 .typing-txt{color:#2ee66b!important}
-.empty{padding:50px 30px;text-align:center;color:#a8a8a8}.empty div{font-size:54px;margin-bottom:12px}
+.empty{padding:50px 30px;text-align:center;color:var(--muted)}.empty div{font-size:54px;margin-bottom:12px}
 /* Bottom nav */
-.nav{display:flex;border-top:1px solid #262626;padding:6px 0 calc(6px + env(safe-area-inset-bottom));flex:none;background:#000}
-.nav button{flex:1;background:none;border:0;color:#8e8e8e;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px}
-.nav button b{font-size:22px;font-weight:400}.nav button.on{color:#fff}
+.nav{display:flex;border-top:1px solid var(--border);padding:6px 0 calc(6px + env(safe-area-inset-bottom));flex:none;background:var(--bg)}
+.nav button{flex:1;background:none;border:0;color:var(--muted2);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px}
+.nav button b{font-size:22px;font-weight:400}.nav button.on{color:var(--text)}
 /* Thread */
-.thdr{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;border-bottom:1px solid #262626;flex:none}
+.thdr{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;border-bottom:1px solid var(--border);flex:none}
 .thdr .avwrap{width:40px;height:40px;margin:0}.thdr .ring{width:40px;height:40px;padding:2px}.thdr .av{font-size:16px;border-width:2px}
 .thdr .who{flex:1;min-width:0;cursor:pointer}.thdr .who b{font-size:15.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.thdr .who small{color:#a8a8a8;font-size:12px}
+.thdr .who small{color:var(--muted);font-size:12px}
 #msgs{flex:1;overflow-y:auto;padding:14px 14px 8px;display:flex;flex-direction:column;gap:3px;min-height:0;scrollbar-width:none}
 #msgs::-webkit-scrollbar{display:none}
-.date{align-self:center;color:#8e8e8e;font-size:11.5px;font-weight:600;margin:14px 0 8px;text-transform:uppercase;letter-spacing:.4px}
+.date{align-self:center;color:var(--muted2);font-size:11.5px;font-weight:600;margin:14px 0 8px;text-transform:uppercase;letter-spacing:.4px}
 .mrow{display:flex;align-items:flex-end;gap:7px;margin-top:7px}.mrow.me{justify-content:flex-end}
 .mrow .mav{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#6d5cff,#00c2ff);display:grid;place-items:center;font-size:11px;font-weight:700;flex:none;color:#fff}
 .mrow.me .mav{display:none}
-.bub{max-width:74%;padding:9px 13px;border-radius:20px;background:#262626;font-size:15px;line-height:1.38;overflow-wrap:anywhere;position:relative;user-select:none;-webkit-user-select:none}
-.me .bub{background:linear-gradient(135deg,#7c3aed,#d62976);border-bottom-right-radius:6px}
+.bub{max-width:74%;padding:9px 13px;border-radius:20px;background:var(--bubble);color:var(--text);font-size:15px;line-height:1.38;overflow-wrap:anywhere;position:relative;user-select:none;-webkit-user-select:none}
+.me .bub{background:linear-gradient(135deg,#7c3aed,#d62976);color:#fff;border-bottom-right-radius:6px}
 .mrow:not(.me) .bub{border-bottom-left-radius:6px}
 .bub img{max-width:100%;border-radius:14px;display:block}
 .bub.heart{background:none!important;font-size:52px;padding:2px 6px;animation:pop .3s ease}
 @keyframes pop{0%{transform:scale(.4)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
-.bub.vanish{border:1px dashed #ffffff55}
-.sname{font-size:11.5px;color:#a8a8a8;margin:0 0 3px 34px}
+.bub.vanish{border:1px dashed var(--muted2)}
+.sname{font-size:11.5px;color:var(--muted);margin:0 0 3px 34px}
 .quote{border-left:3px solid #ffffff88;padding:3px 8px;margin-bottom:6px;font-size:12.5px;opacity:.85;background:#ffffff14;border-radius:6px}
-.react-badge{position:absolute;bottom:-11px;left:8px;background:#262626;border:1px solid #000;border-radius:99px;font-size:12px;padding:1px 6px}
+.react-badge{position:absolute;bottom:-11px;left:8px;background:var(--surface);border:1px solid var(--bg);border-radius:99px;font-size:12px;padding:1px 6px}
 .me .react-badge{left:auto;right:8px}
-.seen{align-self:flex-end;color:#8e8e8e;font-size:11.5px;margin:4px 4px 2px}
+.seen{align-self:flex-end;color:var(--muted2);font-size:11.5px;margin:4px 4px 2px}
 .edited{font-size:10.5px;opacity:.65}
 .poll-q{font-weight:700;margin-bottom:8px}
-.poll-opt{display:block;width:100%;text-align:left;background:#ffffff1c;color:#fff;border:1px solid #ffffff33;border-radius:11px;padding:9px 11px;margin-top:6px;font-size:14px;position:relative;overflow:hidden}
+.poll-opt{display:block;width:100%;text-align:left;background:rgba(127,127,127,.16);color:inherit;border:1px solid rgba(127,127,127,.35);border-radius:11px;padding:9px 11px;margin-top:6px;font-size:14px;position:relative;overflow:hidden}
 .poll-opt .fill{position:absolute;inset:0;background:#ffffff2b;width:0}
 .poll-opt span{position:relative;display:flex;justify-content:space-between;gap:10px}
-.replybar{display:none;align-items:center;gap:10px;padding:8px 16px;background:#141414;border-top:1px solid #262626;font-size:13px;color:#dbdbdb;flex:none}
+.replybar{display:none;align-items:center;gap:10px;padding:8px 16px;background:var(--surface3);border-top:1px solid var(--border);font-size:13px;color:var(--text);flex:none}
 .replybar.on{display:flex}.replybar div{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .composer{display:flex;align-items:flex-end;gap:6px;padding:8px 10px calc(10px + env(safe-area-inset-bottom));flex:none}
-.cbar{flex:1;display:flex;align-items:flex-end;background:#000;border:1px solid #363636;border-radius:24px;padding:4px 6px;min-width:0}
-.cbar textarea{flex:1;background:none;border:0;color:#fff;font-size:15.5px;padding:8px 8px;outline:none;resize:none;max-height:110px;min-width:0}
-.cbtn{background:none;border:0;color:#fff;font-size:21px;width:38px;height:38px;display:grid;place-items:center;flex:none;border-radius:50%}
+.cbar{flex:1;display:flex;align-items:flex-end;background:var(--bg);border:1px solid var(--border2);border-radius:24px;padding:4px 6px;min-width:0}
+.cbar textarea{flex:1;background:none;border:0;color:var(--text);font-size:15.5px;padding:8px 8px;outline:none;resize:none;max-height:110px;min-width:0}
+.cbtn{background:none;border:0;color:var(--text);font-size:21px;width:38px;height:38px;display:grid;place-items:center;flex:none;border-radius:50%}
 .cbtn.von{color:#d62976}
 #sendBtn{color:#0095f6;font-weight:700;font-size:15px;width:auto;padding:0 10px;display:none}
-.emoji-panel{display:none;flex-wrap:wrap;gap:4px;padding:10px 14px;border-top:1px solid #262626;flex:none}
+.emoji-panel{display:none;flex-wrap:wrap;gap:4px;padding:10px 14px;border-top:1px solid var(--border);flex:none}
 .emoji-panel.on{display:flex}.emoji-panel button{background:none;border:0;font-size:25px;padding:5px}
 /* Sheets */
 .sheet-bg{position:fixed;inset:0;background:#000a;display:none;z-index:50;align-items:flex-end;justify-content:center}
 .sheet-bg.on{display:flex}
-.sheet{background:#1c1c1e;width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:14px 18px calc(20px + env(safe-area-inset-bottom));max-height:82dvh;overflow-y:auto;animation:up .25s ease}
+.sheet{background:var(--surface2);color:var(--text);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:14px 18px calc(20px + env(safe-area-inset-bottom));max-height:82dvh;overflow-y:auto;animation:up .25s ease}
 @keyframes up{from{transform:translateY(40px);opacity:.5}}
 .sheet h3{margin:4px 0 14px;font-size:17px}
 .react-row{display:flex;justify-content:space-around;margin-bottom:10px}
-.react-row button{background:#262626;border:0;border-radius:50%;width:48px;height:48px;font-size:23px}
-.act{display:block;width:100%;text-align:left;background:none;border:0;color:#fff;font-size:15.5px;padding:14px 4px;border-top:1px solid #2c2c2e}
+.react-row button{background:var(--surface);border:0;border-radius:50%;width:48px;height:48px;font-size:23px}
+.act{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);font-size:15.5px;padding:14px 4px;border-top:1px solid var(--border)}
 .act.red{color:#ff5c5c}
-.sheet input[type=text]{width:100%;background:#262626;border:1px solid #363636;color:#fff;border-radius:11px;padding:13px 14px;font-size:15px;outline:none;margin-bottom:10px}
+.sheet input[type=text]{width:100%;background:var(--surface);border:1px solid var(--border2);color:var(--text);border-radius:11px;padding:13px 14px;font-size:15px;outline:none;margin-bottom:10px}
 .check{width:24px;height:24px;border-radius:50%;border:2px solid #555;display:grid;place-items:center;color:#fff;font-size:13px;flex:none}
 .check.on{background:#0095f6;border-color:#0095f6}
 /* Profile */
 .prof{padding:24px 20px;text-align:center}
 .prof .avwrap{width:96px;height:96px}.prof .ring{width:96px;height:96px}.prof .av{font-size:36px}
-.stats{display:flex;justify-content:center;gap:44px;margin:20px 0}.stats div b{display:block;font-size:18px}.stats div span{color:#a8a8a8;font-size:13px}
-.pbtn{display:block;width:100%;background:#262626;color:#fff;border:0;border-radius:11px;padding:13px;font-size:15px;font-weight:600;margin-top:10px}
+.stats{display:flex;justify-content:center;gap:44px;margin:20px 0}.stats div b{display:block;font-size:18px}.stats div span{color:var(--muted);font-size:13px}
+.pbtn{display:block;width:100%;background:var(--surface);color:var(--text);border:0;border-radius:11px;padding:13px;font-size:15px;font-weight:600;margin-top:10px}
 .pbtn.red{color:#ff5c5c}
-#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:#262626;color:#fff;padding:11px 18px;border-radius:99px;font-size:13.5px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:88vw;text-align:center}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:var(--surface);color:var(--text);box-shadow:0 4px 20px rgba(0,0,0,.25);padding:11px 18px;border-radius:99px;font-size:13.5px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:88vw;text-align:center}
 #toast.on{opacity:1;transform:translateX(-50%)}
-.pinbar{display:none;align-items:center;gap:9px;padding:8px 14px;background:#141414;border-bottom:1px solid #262626;font-size:13px;flex:none;cursor:pointer}
-.pinbar.on{display:flex}.pinbar div{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dbdbdb}
-.schedbar{display:none;flex-wrap:wrap;gap:7px;padding:7px 14px;background:#141414;border-top:1px solid #262626;flex:none}
+.pinbar{display:none;align-items:center;gap:9px;padding:8px 14px;background:var(--surface3);border-bottom:1px solid var(--border);font-size:13px;flex:none;cursor:pointer}
+.pinbar.on{display:flex}.pinbar div{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+.schedbar{display:none;flex-wrap:wrap;gap:7px;padding:7px 14px;background:var(--surface3);border-top:1px solid var(--border);flex:none}
 .schedbar.on{display:flex}
-.schedchip{background:#262626;border:1px solid #363636;border-radius:99px;padding:5px 6px 5px 12px;font-size:12.5px;display:flex;align-items:center;gap:7px;max-width:100%}
+.schedchip{background:var(--surface);border:1px solid var(--border2);border-radius:99px;padding:5px 6px 5px 12px;font-size:12.5px;display:flex;align-items:center;gap:7px;max-width:100%}
 .schedchip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.schedchip button{background:#363636;border:0;color:#fff;border-radius:50%;width:20px;height:20px;font-size:11px;flex:none}
-.bub.unsent{background:#1a1a1a!important;color:#8e8e8e;font-style:italic;border:1px solid #2c2c2e}
+.schedchip button{background:var(--border2);border:0;color:var(--text);border-radius:50%;width:20px;height:20px;font-size:11px;flex:none}
+.bub.unsent{background:var(--surface3)!important;color:var(--muted2);font-style:italic;border:1px solid var(--border)}
 .bub.flash{outline:2px solid #0095f6;outline-offset:2px}
 .translate-link{display:block;margin-top:5px;font-size:11.5px;color:#0095f6;cursor:pointer;font-style:normal}
 .me .translate-link{color:#ffd7ec}
 .translated{margin-top:5px;padding-top:5px;border-top:1px solid #ffffff2b;font-size:13.5px;opacity:.92}
 .bub audio{width:210px;max-width:62vw;height:36px;display:block}
 .speedrow{display:flex;gap:6px;margin-top:6px}
-.speedrow button{background:#ffffff22;color:#fff;border:0;border-radius:99px;padding:4px 11px;font-size:11.5px}
+.speedrow button{background:rgba(127,127,127,.25);color:inherit;border:0;border-radius:99px;padding:4px 11px;font-size:11.5px}
 .speedrow button.on{background:#0095f6}
 .theme-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:6px 0 4px}
 .theme-opt{border:2px solid transparent;border-radius:16px;height:64px;cursor:pointer;position:relative;color:#fff;font-size:11.5px;font-weight:700;display:flex;align-items:flex-end;padding:7px}
 .theme-opt.on{border-color:#0095f6}
 #doodleCanvas{width:100%;height:320px;background:#fff;border-radius:16px;touch-action:none;display:block}
-.recbar{display:none;align-items:center;gap:10px;padding:10px 16px;background:#2a0f16;border-top:1px solid #d62976;font-size:14px;flex:none}
+.recbar{display:none;align-items:center;gap:10px;padding:10px 16px;background:var(--surface3);border-top:1px solid #d62976;font-size:14px;flex:none}
 .recbar.on{display:flex}.recdot{width:11px;height:11px;border-radius:50%;background:#ff3b30;animation:blink 1s infinite}
 @keyframes blink{50%{opacity:.25}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><div id="app">
 <!-- JOIN -->
 <section class="screen on" id="scr-join"><div id="join" style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1">
-<div class="logo">💬</div><h1>Nobi Chat</h1><p>Chat with your people, Instagram style.</p>
+<div class="logo" data-icon="chat"></div><h1>Nobi Chat</h1><p>Chat with your people, Instagram style.</p>
 <input id="joinName" placeholder="Your name" maxlength="30" autocomplete="off">
 <button class="primary" id="joinBtn">Join Nobi Chat</button><div class="err" id="joinErr"></div></div></section>
 <!-- INBOX -->
 <section class="screen" id="scr-inbox">
-<div class="hdr"><h2 id="myNameHdr">Nobi Chat</h2><button class="iconbtn" id="composeBtn" aria-label="New message">✎</button></div>
-<div class="search">🔍<input id="inboxSearch" placeholder="Search"></div>
+<div class="hdr"><h2 id="myNameHdr">Nobi Chat</h2><button class="iconbtn" id="composeBtn" aria-label="New message" data-icon="edit"></button></div>
+<div class="search"><span data-icon="search"></span><input id="inboxSearch" placeholder="Search"></div>
 <div class="notes" id="notesRow"></div>
 <div class="sec">Messages <span id="reqBtn">Requests</span></div>
 <div class="scroll" id="chatList"></div>
-<nav class="nav"><button class="on" data-nav="inbox"><b>💬</b>Chats</button><button data-nav="people"><b>👥</b>People</button><button data-nav="profile"><b>👤</b>Profile</button></nav>
+<nav class="nav"><button class="on" data-nav="inbox"><span data-icon="chat"></span>Chats</button><button data-nav="people"><span data-icon="users"></span>People</button><button data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
 </section>
 <!-- PEOPLE -->
 <section class="screen" id="scr-people">
-<div class="hdr"><h2>People</h2><button class="iconbtn" id="composeBtn2" aria-label="New message">✎</button></div>
-<div class="search">🔍<input id="peopleSearch" placeholder="Search people"></div>
+<div class="hdr"><h2>People</h2><button class="iconbtn" id="composeBtn2" aria-label="New message" data-icon="edit"></button></div>
+<div class="search"><span data-icon="search"></span><input id="peopleSearch" placeholder="Search people"></div>
 <div class="scroll" id="peopleList"></div>
-<nav class="nav"><button data-nav="inbox"><b>💬</b>Chats</button><button class="on" data-nav="people"><b>👥</b>People</button><button data-nav="profile"><b>👤</b>Profile</button></nav>
+<nav class="nav"><button data-nav="inbox"><span data-icon="chat"></span>Chats</button><button class="on" data-nav="people"><span data-icon="users"></span>People</button><button data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
 </section>
 <!-- PROFILE -->
 <section class="screen" id="scr-profile">
 <div class="hdr"><h2>Profile</h2></div>
 <div class="scroll"><div class="prof">
 <div class="avwrap"><div class="ring"><div class="av" id="profAv">S</div></div></div>
-<h2 id="profName" style="margin:14px 0 2px"></h2><div id="profNote" style="color:#a8a8a8;font-size:13.5px"></div>
+<h2 id="profName" style="margin:14px 0 2px"></h2><div id="profNote" style="color:var(--muted);font-size:13.5px"></div>
 <div class="stats"><div><b id="stChats">0</b><span>Chats</span></div><div><b id="stPeople">0</b><span>People</span></div></div>
+<button class="pbtn" id="themeModeBtn">Light mode</button>
 <button class="pbtn" id="editNameBtn">Edit name</button>
 <button class="pbtn" id="shareNoteBtn">Share a note</button>
 <button class="pbtn red" id="logoutBtn">Log out</button>
 <p style="color:#666;font-size:12px;margin-top:22px;line-height:1.5">Nobi Chat — messages live on the server while it runs.<br>Voice/video calls are not available yet.</p>
 </div></div>
-<nav class="nav"><button data-nav="inbox"><b>💬</b>Chats</button><button data-nav="people"><b>👥</b>People</button><button class="on" data-nav="profile"><b>👤</b>Profile</button></nav>
+<nav class="nav"><button data-nav="inbox"><span data-icon="chat"></span>Chats</button><button data-nav="people"><span data-icon="users"></span>People</button><button class="on" data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
 </section>
 <!-- THREAD -->
 <section class="screen" id="scr-thread">
-<div class="thdr"><button class="iconbtn" id="backBtn" aria-label="Back">‹</button>
+<div class="thdr"><button class="iconbtn" id="backBtn" aria-label="Back" data-icon="back"></button>
 <div class="avwrap"><div class="ring" id="thRing"><div class="av" id="thAv">N</div></div><div class="dot" id="thDot" style="display:none"></div></div>
 <div class="who" id="thWho"><b id="thName">Chat</b><small id="thStatus"></small></div>
-<button class="iconbtn" id="callBtn" aria-label="Voice call">📞</button>
-<button class="iconbtn" id="videoBtn" aria-label="Video call">🎥</button></div>
-<div class="pinbar" id="pinBar">📌<div id="pinTxt"></div><span style="color:#8e8e8e" id="pinCount"></span></div>
+<button class="iconbtn" id="threadSearchBtn" aria-label="Search in chat" data-icon="search"></button>
+<button class="iconbtn" id="callBtn" aria-label="Voice call" data-icon="phone"></button>
+<button class="iconbtn" id="videoBtn" aria-label="Video call" data-icon="video"></button></div>
+<div class="pinbar" id="pinBar"><span data-icon="pin"></span><div id="pinTxt"></div><span style="color:var(--muted2)" id="pinCount"></span></div>
 <div id="msgs"></div>
-<div class="replybar" id="replyBar"><div id="replyTxt"></div><button class="iconbtn" id="replyCancel">✕</button></div>
+<div class="replybar" id="replyBar"><div id="replyTxt"></div><button class="iconbtn" id="replyCancel" data-icon="x"></button></div>
 <div class="emoji-panel" id="emojiPanel"></div>
 <div class="schedbar" id="schedBar"></div>
 <div class="recbar" id="recBar"><div class="recdot"></div><div style="flex:1" id="recTime">Recording 0:00</div>
-<button class="cbtn" id="recCancel" aria-label="Cancel recording">🗑️</button>
+<button class="cbtn" id="recCancel" aria-label="Cancel recording" data-icon="trash"></button>
 <button class="cbtn" id="recSend" aria-label="Send voice note" style="color:#0095f6;font-size:15px;font-weight:700;width:auto">Send</button></div>
 <div class="composer"><div class="cbar">
-<button class="cbtn" id="camBtn" aria-label="Camera">📷</button>
+<button class="cbtn" id="camBtn" aria-label="Camera" data-icon="camera"></button>
 <textarea id="msgInput" rows="1" placeholder="Message..." maxlength="2000"></textarea>
-<button class="cbtn" id="micBtn" aria-label="Voice note">🎤</button>
-<button class="cbtn" id="doodleBtn" aria-label="Draw">🎨</button>
-<button class="cbtn" id="clockBtn" aria-label="Schedule message">🕐</button>
-<button class="cbtn" id="galBtn" aria-label="Gallery">🖼️</button>
-<button class="cbtn" id="emojiBtn" aria-label="Emoji">😊</button>
-<button class="cbtn" id="heartBtn" aria-label="Send heart">❤️</button>
+<button class="cbtn" id="micBtn" aria-label="Voice note" data-icon="mic"></button>
+<button class="cbtn" id="doodleBtn" aria-label="Draw" data-icon="palette"></button>
+<button class="cbtn" id="clockBtn" aria-label="Schedule message" data-icon="clock"></button>
+<button class="cbtn" id="galBtn" aria-label="Gallery" data-icon="image"></button>
+<button class="cbtn" id="emojiBtn" aria-label="Emoji" data-icon="smile"></button>
+<button class="cbtn" id="heartBtn" aria-label="Send heart" data-icon="heart"></button>
 <button class="cbtn" id="sendBtn">Send</button>
 </div></div>
 <input type="file" id="fileInput" accept="image/*" hidden>
@@ -196,6 +208,45 @@ button{font-family:inherit;cursor:pointer}input,textarea{font-family:inherit}
 <div id="toast"></div>
 <script>
 const $=id=>document.getElementById(id);
+const ICONS={
+chat:'<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
+users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+user:'<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+search:'<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+edit:'<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>',
+back:'<polyline points="15 18 9 12 15 6"/>',
+phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
+video:'<polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/>',
+pin:'<path d="M12 17v5"/><path d="M9 3h6l1 7 3 3H5l3-3z"/>',
+x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+trash:'<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+camera:'<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+mic:'<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>',
+palette:'<circle cx="12" cy="12" r="10"/><circle cx="8.5" cy="10.5" r="1" fill="currentColor"/><circle cx="12" cy="7.5" r="1" fill="currentColor"/><circle cx="15.5" cy="10.5" r="1" fill="currentColor"/><path d="M12 22c4 0 5-2 5-3.5 0-1.2-1-2-2.5-2H12"/>',
+clock:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+smile:'<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/>',
+heart:'<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
+reply:'<polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/>',
+copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+eyeoff:'<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>',
+poll:'<line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/>',
+plus:'<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+sun:'<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>',
+moon:'<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+send:'<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+check:'<polyline points="20 6 9 17 4 12"/>',
+hand:'<path d="M18 11V6.5a1.5 1.5 0 0 0-3 0V11m0-5.5v-2a1.5 1.5 0 0 0-3 0V11m0-7.5a1.5 1.5 0 0 0-3 0V12m6-1a1.5 1.5 0 0 1 3 0v3c0 4-2.5 7-7 7s-6-2-8-6l-1.2-2.8A1.6 1.6 0 0 1 6.5 11L8 13V6.5a1.5 1.5 0 0 1 3 0"/>'
+};
+const icon=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]||''}</svg>`;
+document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
+function applyThemeMode(){const saved=localStorage.nobiThemeMode;
+ const mode=saved||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');
+ document.documentElement.dataset.theme=mode;
+ const btn=document.getElementById('themeModeBtn');
+ if(btn)btn.innerHTML=icon(mode==='light'?'moon':'sun')+(mode==='light'?' Dark mode':' Light mode')}
+
 const THEMES={default:'',sunset:'linear-gradient(180deg,#2b1055,#7597de)',ocean:'linear-gradient(180deg,#0f2027,#2c5364)',forest:'linear-gradient(180deg,#0b2e1f,#1d5c3f)',royal:'linear-gradient(180deg,#1a0533,#4a148c)',rose:'linear-gradient(180deg,#33081f,#7b1e4f)',midnight:'linear-gradient(180deg,#000428,#004e92)',peach:'linear-gradient(180deg,#3a1c12,#8a4b2a)'};
 const translations={};
 let lastSeenKey='';
@@ -213,6 +264,7 @@ function fmtTime(t){const d=new Date(t),now=new Date();const same=d.toDateString
 function applyState(st){S=st;renderInbox();renderPeople();renderProfile();if(curConv)renderThread(false)}
 function connectSSE(){if(es)es.close();es=new EventSource('/events?sessionId='+encodeURIComponent(sessionId));
  es.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==='state')applyState(d.state)}}
+applyThemeMode();
 async function boot(){if(sessionId){const j=await api('/api/state');if(j.ok){show('scr-inbox');connectSSE();return}sessionId=null;localStorage.removeItem('nobiSession')}show('scr-join')}
 $('joinBtn').onclick=async()=>{const name=$('joinName').value.trim();if(!name){$('joinErr').textContent='Enter your name first';return}
  const r=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});
@@ -238,12 +290,12 @@ function renderInbox(){if(!S)return;$('myNameHdr').textContent=S.me.name;
   const active=other?other.active:c.type==='room';
   const pv=c.typing.length?`<span class="typing-txt">typing...</span>`
    :c.last?esc((c.last.senderId===S.me.id?'You: ':'')+c.last.text)+(c.last?' · '+fmtTime(c.last.time):'')
-   :'Say hello 👋';
+   :'Say hello';
   return`<div class="row ${c.unread?'unread':''}" data-conv="${c.id}">
-   <div class="avwrap"><div class="ring ${active?'':'noring'}"><div class="av">${c.type==='room'?'💬':c.type==='group'?'👥':initial(c.name)}</div></div>${active?'<div class="dot"></div>':''}</div>
+   <div class="avwrap"><div class="ring ${active?'':'noring'}"><div class="av">${c.type==='room'?icon('chat'):c.type==='group'?icon('users'):initial(c.name)}</div></div>${active?'<div class="dot"></div>':''}</div>
    <div class="mid"><div class="nm">${esc(c.name)}</div><div class="pv">${pv}</div></div>
    ${c.unread?`<div class="badge">${c.unread}</div>`:''}</div>`}).join('')
-  :`<div class="empty"><div>💬</div>No chats found.<br>Tap ✎ to start one.</div>`;
+  :`<div class="empty"><div>${icon('chat')}</div>No chats found.<br>Tap the compose icon to start one.</div>`;
  document.querySelectorAll('[data-conv]').forEach(el=>el.onclick=()=>openConv(el.dataset.conv));
 }
 $('inboxSearch').oninput=renderInbox;
@@ -256,7 +308,7 @@ function renderPeople(){if(!S)return;const q=($('peopleSearch').value||'').toLow
   <div class="row" data-person="${u.id}"><div class="avwrap"><div class="ring ${u.active?'':'noring'}"><div class="av">${initial(u.name)}</div></div>${u.active?'<div class="dot"></div>':''}</div>
   <div class="mid"><div class="nm">${esc(u.name)}</div><div class="pv">${u.note?esc(u.note):u.active?'Active now':'Active '+fmtTime(u.lastSeen)}</div></div>
   <button class="pbtn" style="width:auto;margin:0;padding:9px 16px" data-msg="${u.id}">Message</button></div>`).join('')
-  :`<div class="empty"><div>👥</div>No one else is here yet.<br>Share the link with your people!</div>`);
+  :`<div class="empty"><div>${icon('users')}</div>No one else is here yet.<br>Share the link with your people!</div>`);
  document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=e=>{e.stopPropagation();openDM(b.dataset.msg)});
  document.querySelectorAll('[data-person]').forEach(el=>el.onclick=()=>openDM(el.dataset.person));
 }
@@ -272,6 +324,7 @@ function shareNote(){openSheet(`<h3>Share a note</h3><input type="text" id="note
  <button class="primary" style="max-width:none" id="noteSave">Share</button>`);
  $('noteInput').focus();$('noteSave').onclick=async()=>{await api('/api/note',{text:$('noteInput').value});closeSheet();toast('Note shared for 24 hours')}}
 $('shareNoteBtn').onclick=shareNote;
+$('themeModeBtn').onclick=()=>{const cur=document.documentElement.dataset.theme;localStorage.nobiThemeMode=cur==='light'?'dark':'light';applyThemeMode()};
 $('editNameBtn').onclick=()=>{openSheet(`<h3>Edit name</h3><input type="text" id="nameInput" maxlength="30" value="${esc(S.me.name)}">
  <button class="primary" style="max-width:none" id="nameSave">Save</button>`);
  $('nameSave').onclick=async()=>{const j=await api('/api/rename',{name:$('nameInput').value});if(j.ok){closeSheet();toast('Name updated')}else toast(j.error||'Failed')}};
@@ -304,7 +357,7 @@ $('backBtn').onclick=()=>{curConv=null;show('scr-inbox');renderInbox()};
 function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();if(!c)return;
  const other=c.type==='dm'?userById(c.members.find(id=>id!==S.me.id)):null;
  $('thName').textContent=c.name;
- $('thAv').textContent=c.type==='room'?'💬':c.type==='group'?'👥':initial(c.name);
+ $('thAv').innerHTML=c.type==='room'?icon('chat'):c.type==='group'?icon('users'):initial(c.name);
  $('thRing').className='ring'+((other&&!other.active)?' noring':'');
  $('thDot').style.display=(other&&other.active)?'block':'none';
  $('thStatus').textContent=c.typing.length?c.typing.join(', ')+' is typing...'
@@ -327,7 +380,7 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
   if(m.unsent){}
   else if(m.heart)inner+='❤️';
   else if(m.poll){const total=m.poll.options.reduce((a,o)=>a+o.votes,0);
-   inner+=`<div class="poll-q">📊 ${esc(m.poll.question)}</div>`+m.poll.options.map((o,oi)=>
+   inner+=`<div class="poll-q">${esc(m.poll.question)}</div>`+m.poll.options.map((o,oi)=>
     `<button class="poll-opt" data-poll="${m.id}" data-opt="${oi}"><div class="fill" style="width:${total?Math.round(o.votes/total*100):0}%"></div>
      <span><span>${o.mine?'✓ ':''}${esc(o.text)}</span><span>${total?Math.round(o.votes/total*100):0}%</span></span></button>`).join('')
     +`<div class="edited" style="margin-top:6px">${total} vote${total===1?'':'s'}</div>`}
@@ -337,14 +390,14 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
    if(m.text&&!m.photo&&!m.voice&&m.text.trim().length>1){const tr=translations[m.id];
     inner+=tr?`<div class="translated">${esc(tr)}</div><span class="translate-link" data-translate="${m.id}">Hide translation</span>`
              :`<span class="translate-link" data-translate="${m.id}">Translate</span>`}}
-  if(m.scheduled&&!m.unsent)inner+=' <span class="edited">🕐</span>';
+  if(m.scheduled&&!m.unsent)inner+=' <span class="edited">(scheduled)</span>';
   if(m.edited&&!m.unsent)inner+=` <span class="edited">· Edited</span>`;
   html+=`<div class="mrow ${me?'me':''}">${me?'':`<div class="mav">${initial(m.senderName)}</div>`}
-   <div class="bub ${m.heart?'heart':''} ${m.vanish?'vanish':''} ${m.unsent?'unsent':''}" data-msg="${m.id}" title="${fmtTime(m.time)}">${m.vanish&&!m.heart&&!m.unsent?'👻 ':''}${inner}
+   <div class="bub ${m.heart?'heart':''} ${m.vanish?'vanish':''} ${m.unsent?'unsent':''}" data-msg="${m.id}" title="${fmtTime(m.time)}">${inner}
    ${reacts.length?`<div class="react-badge">${reacts.map(([e,n])=>e+(n>1?n:'')).join(' ')}</div>`:''}</div></div>`;
   if(me&&i===msgs.length-1)html+=`<div class="seen">${m.seenBy&&m.seenBy.length?'Seen':'Sent'} · ${fmtTime(m.time)}</div>`;
  });
- if(!msgs.length)html=`<div class="empty"><div>👋</div>No messages yet.<br>Say hello!</div>`;
+ if(!msgs.length)html=`<div class="empty"><div>${icon('hand')}</div>No messages yet.<br>Say hello!</div>`;
  box.innerHTML=html;
  if(scrollBottom||nearBottom||msgs.length!==lastMsgCount)box.scrollTop=box.scrollHeight;
  lastMsgCount=msgs.length;
@@ -375,17 +428,19 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
  });
  if(document.getElementById('scr-thread').classList.contains('on')){
   const lastM=msgs[msgs.length-1];const key=curConv+':'+(lastM?lastM.id:'');
-  if(key!==lastSeenKey){lastSeenKey=key;api('/api/seen',{convId:curConv})}}
+  if(key!==lastSeenKey){lastSeenKey=key;clearTimeout(window._seenT);
+   window._seenT=setTimeout(()=>{const vanishIds=S.messages.filter(m=>m.convId===curConv&&m.vanish&&m.senderId!==S.me.id).map(m=>m.id);
+    api('/api/seen',{convId:curConv,seenIds:vanishIds})},400)}}
 }
 function msgActions(m){const me=m.senderId===S.me.id;
- if(m.unsent){openSheet('<h3>Message unsent</h3><p style="color:#a8a8a8;font-size:14px">This message was unsent for everyone.</p>');return}
+ if(m.unsent){openSheet('<h3>Message unsent</h3><p style="color:var(--muted);font-size:14px">This message was unsent for everyone.</p>');return}
  const pinned=(curConvObj()?.pins||[]).includes(m.id);
  openSheet(`<div class="react-row">${['❤️','😂','😮','😢','😡','👍','🔥'].map(e=>`<button data-react="${e}">${e}</button>`).join('')}</div>
- <button class="act" id="actReply">↩️ Reply</button>
- <button class="act" id="actPin">📌 ${pinned?'Unpin':'Pin'} message</button>
- ${m.text?'<button class="act" id="actCopy">📋 Copy</button>':''}
- ${me&&m.text&&!m.vanish?'<button class="act" id="actEdit">✏️ Edit</button>':''}
- ${me?'<button class="act red" id="actDelete">↩️ Unsend for everyone</button>':''}`);
+ <button class="act" id="actReply">${icon('reply')}Reply</button>
+ <button class="act" id="actPin">${icon('pin')}${pinned?'Unpin':'Pin'} message</button>
+ ${m.text?`<button class="act" id="actCopy">${icon('copy')}Copy</button>`:''}
+ ${me&&m.text&&!m.vanish?`<button class="act" id="actEdit">${icon('edit')}Edit</button>`:''}
+ ${me?`<button class="act red" id="actDelete">${icon('reply')}Unsend for everyone</button>`:''}`);
  document.querySelectorAll('[data-react]').forEach(b=>b.onclick=async()=>{closeSheet();await api('/api/react',{msgId:m.id,emoji:b.dataset.react})});
  $('actPin').onclick=async()=>{closeSheet();const j=await api('/api/pin',{msgId:m.id});if(!j.ok)toast(j.error||'Pin failed')};
  $('actReply').onclick=()=>{replyTo=m;closeSheet();updateReplyBar();$('msgInput').focus()};
@@ -395,14 +450,14 @@ function msgActions(m){const me=m.senderId===S.me.id;
   $('editInput').focus();$('editSave').onclick=async()=>{const j=await api('/api/edit',{msgId:m.id,text:$('editInput').value});
    if(j.ok)closeSheet();else toast(j.error||'Edit failed')}};
  const del=$('actDelete');if(del)del.onclick=()=>{openSheet(`<h3>Unsend message?</h3>
-  <p style="color:#a8a8a8;font-size:14px;line-height:1.5">This message will be removed for everyone. Others will only see "unsent a message".</p>
+  <p style="color:var(--muted);font-size:14px;line-height:1.5">This message will be removed for everyone. Others will only see "unsent a message".</p>
   <button class="primary" style="max-width:none;background:#ff3b30" id="unsendGo">Unsend for everyone</button>
   <button class="pbtn" id="unsendCancel">Cancel</button>`);
   $('unsendCancel').onclick=closeSheet;
   $('unsendGo').onclick=async()=>{closeSheet();await api('/api/unsend',{msgId:m.id});toast('Message unsent for everyone')}};
 }
 function updateReplyBar(){const bar=$('replyBar');
- if(replyTo){bar.classList.add('on');$('replyTxt').innerHTML=`Replying to <b>${esc(replyTo.senderName)}</b>: ${esc(replyTo.heart?'❤️':replyTo.photo?'📷 Photo':replyTo.text)}`}
+ if(replyTo){bar.classList.add('on');$('replyTxt').innerHTML=`Replying to <b>${esc(replyTo.senderName)}</b>: ${esc(replyTo.heart?'Heart':replyTo.photo?'Photo':replyTo.text)}`}
  else bar.classList.remove('on')}
 $('replyCancel').onclick=()=>{replyTo=null;updateReplyBar()};
 /* composer */
@@ -448,13 +503,13 @@ $('recCancel').onclick=()=>{finishRecording(false);toast('Voice note cancelled')
 $('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
  const members=c.members.map(id=>userById(id)).filter(Boolean);
  openSheet(`<h3>${esc(c.name)}</h3>
- <button class="act" id="vanishToggle">${vanish?'👻 Vanish mode: ON (tap to turn off)':'👻 Vanish mode: OFF (tap to turn on)'}</button>
- <button class="act" id="pollBtn">📊 Create poll</button>
- <button class="act" id="themeBtn">🎨 Chat theme</button>
+ <button class="act" id="vanishToggle">${icon('eyeoff')}Vanish mode: ${vanish?'ON (tap to turn off)':'OFF (tap to turn on)'}</button>
+ <button class="act" id="pollBtn">${icon('poll')}Create poll</button>
+ <button class="act" id="themeBtn">${icon('palette')}Chat theme</button>
  <div class="sec" style="padding-left:4px">Members</div>
- ${c.type==='group'?'<button class="act" id="groupAddBtn">➕ Add people</button><button class="act red" id="groupLeaveBtn">🚪 Leave group</button>':''}
+ ${c.type==='group'&&c.adminId===S.me.id?`<button class="act" id="groupAddBtn">${icon('plus')}Add people</button><button class="act red" id="groupLeaveBtn">${icon('logout')}Leave group</button>`:''}
  ${members.map(u=>`<div class="row" style="padding:7px 2px"><div class="avwrap" style="width:42px;height:42px"><div class="ring ${u.active?'':'noring'}" style="width:42px;height:42px"><div class="av" style="font-size:15px">${initial(u.name)}</div></div></div>
- <div class="mid"><div class="nm">${esc(u.name)}${u.id===S.me.id?' (You)':''}</div><div class="pv">${u.active?'Active now':'Offline'}</div></div>${c.type==='group'&&u.id!==S.me.id?`<button class="pbtn red" style="width:auto;margin:0;padding:7px 13px" data-remove="${u.id}">Remove</button>`:''}</div>`).join('')}`);
+ <div class="mid"><div class="nm">${esc(u.name)}${u.id===S.me.id?' (You)':''}</div><div class="pv">${u.id===c.adminId?'Admin · ':''}${u.active?'Active now':'Offline'}</div></div>${c.type==='group'&&c.adminId===S.me.id&&u.id!==S.me.id?`<button class="pbtn red" style="width:auto;margin:0;padding:7px 13px" data-remove="${u.id}">Remove</button>`:''}</div>`).join('')}`);
  document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=async()=>{
   const j=await api('/api/group-remove',{convId:curConv,userId:b.dataset.remove});
   if(j.ok){closeSheet();toast('Removed from group')}else toast(j.error||'Failed')});
@@ -468,16 +523,16 @@ $('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
    const j=await api('/api/group-add',{convId:curConv,userId:el.dataset.add});
    if(j.ok){closeSheet();toast('Added to group')}else toast(j.error||'Failed')})};
  const glb=$('groupLeaveBtn');if(glb)glb.onclick=()=>{openSheet(`<h3>Leave group?</h3>
-  <p style="color:#a8a8a8;font-size:14px">You will leave this group.</p>
+  <p style="color:var(--muted);font-size:14px">You will leave this group.</p>
   <button class="primary" style="max-width:none;background:#ff3b30" id="leaveGo">Leave group</button>
   <button class="pbtn" id="leaveCancel">Cancel</button>`);
   $('leaveCancel').onclick=closeSheet;
   $('leaveGo').onclick=async()=>{const j=await api('/api/group-leave',{convId:curConv});
    closeSheet();if(j.ok){curConv=null;show('scr-inbox');renderInbox();toast('Left the group')}else toast(j.error||'Failed')}};
- $('vanishToggle').onclick=()=>{vanish=!vanish;closeSheet();toast(vanish?'Vanish mode ON — messages disappear after seen 👻':'Vanish mode OFF')};
+ $('vanishToggle').onclick=()=>{vanish=!vanish;closeSheet();toast(vanish?'Vanish mode ON — messages disappear after seen':'Vanish mode OFF')};
  $('themeBtn').onclick=()=>{const names={default:'Default',sunset:'Sunset',ocean:'Ocean',forest:'Forest',royal:'Royal',rose:'Rose',midnight:'Midnight',peach:'Peach'};
-  openSheet('<h3>🎨 Chat theme</h3><p style="color:#a8a8a8;font-size:13px;margin:-6px 0 12px">The theme will show for everyone.</p><div class="theme-grid">'
-  +Object.keys(THEMES).map(t=>`<div class="theme-opt ${(c.theme||'default')===t?'on':''}" data-theme="${t}" style="background:${THEMES[t]||'#262626'}">${names[t]}</div>`).join('')+'</div>');
+  openSheet('<h3>Chat theme</h3><p style="color:var(--muted);font-size:13px;margin:-6px 0 12px">The theme will show for everyone.</p><div class="theme-grid">'
+  +Object.keys(THEMES).map(t=>`<div class="theme-opt ${(c.theme||'default')===t?'on':''}" data-theme="${t}" style="background:${THEMES[t]||'var(--surface)'}">${names[t]}</div>`).join('')+'</div>');
   document.querySelectorAll('[data-theme]').forEach(el=>el.onclick=async()=>{
    const j=await api('/api/theme',{convId:curConv,theme:el.dataset.theme});
    if(j.ok){closeSheet();toast('Theme changed for everyone')}else toast(j.error||'Theme failed')})};
@@ -489,6 +544,20 @@ $('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
    if(!q||opts.length<2){toast('Add a question and at least 2 options');return}
    closeSheet();await api('/api/send',{convId:curConv,poll:{question:q,options:opts}});renderThread(true)}};
 };
+$('threadSearchBtn').onclick=()=>{if(!curConv)return;
+ openSheet(`<h3>Search in chat</h3><input type="text" id="tSearch" placeholder="Search messages" autocomplete="off"><div id="tResults"></div>`);
+ const draw=()=>{const q=$('tSearch').value.trim().toLowerCase();const box=$('tResults');
+  if(!q){box.innerHTML='';return}
+  const hits=S.messages.filter(m=>m.convId===curConv&&!m.unsent&&m.text&&m.text.toLowerCase().includes(q)).slice(-50).reverse();
+  box.innerHTML=hits.length?hits.map(m=>`<div class="row" style="padding:8px 2px" data-jump="${m.id}">
+   <div class="mid"><div class="nm">${esc(m.senderName)}</div><div class="pv">${esc(m.text.slice(0,120))}</div></div>
+   <span style="color:var(--muted2);font-size:11px">${fmtTime(m.time)}</span></div>`).join('')
+   :'<div class="empty" style="padding:20px">No matches</div>';
+  box.querySelectorAll('[data-jump]').forEach(el=>el.onclick=()=>{closeSheet();
+   const t=document.querySelector(`[data-msg="${el.dataset.jump}"]`);
+   if(t){t.scrollIntoView({behavior:'smooth',block:'center'});t.classList.add('flash');setTimeout(()=>t.classList.remove('flash'),1600)}
+   else toast('Message is further up — scroll to find it')})};
+ $('tSearch').oninput=draw;$('tSearch').focus()};
 /* photo */
 function pickPhoto(){$('fileInput').click()}
 $('camBtn').onclick=pickPhoto;$('galBtn').onclick=pickPhoto;
@@ -506,10 +575,10 @@ const EMOJIS=['😀','😂','🥰','😍','😎','🤔','😴','🥳','😭','�
 $('emojiPanel').innerHTML=EMOJIS.map(e=>`<button>${e}</button>`).join('');
 $('emojiPanel').querySelectorAll('button').forEach(b=>b.onclick=()=>{msgInput.value+=b.textContent;autoGrow();msgInput.focus()});
 $('emojiBtn').onclick=()=>$('emojiPanel').classList.toggle('on');
-function renderPinBar(c){const bar=$('pinBar');const pins=(c.pins||[]).map(id=>S.messages.find(m=>m.id===id)).filter(m=>m&&!m.unsent);
+function renderPinBar(c){const bar=$('pinBar');const pins=(c.pins||[]).map(id=>(S.pinned||[]).find(m=>m.id===id)||S.messages.find(m=>m.id===id)).filter(m=>m&&!m.unsent);
  if(!pins.length){bar.classList.remove('on');return}
  const last=pins[pins.length-1];bar.classList.add('on');
- $('pinTxt').textContent=(last.heart?'❤️':last.voice?'🎤 Voice note':last.photo?'📷 Photo':last.text);
+ $('pinTxt').textContent=(last.heart?'Heart':last.voice?'Voice note':last.photo?'Photo':last.text);
  $('pinCount').textContent=pins.length>1?pins.length+' pinned':'';
  bar.onclick=()=>{const el=document.querySelector(`[data-msg="${last.id}"]`);
   if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1600)}
@@ -517,26 +586,26 @@ function renderPinBar(c){const bar=$('pinBar');const pins=(c.pins||[]).map(id=>S
 function renderSchedBar(){const bar=$('schedBar');const mine=(S.scheduled||[]).filter(x=>x.convId===curConv);
  if(!mine.length){bar.classList.remove('on');bar.innerHTML='';return}
  bar.classList.add('on');
- bar.innerHTML=mine.map(x=>`<div class="schedchip"><span>🕐 ${esc(x.text)} · ${new Date(x.at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</span><button data-sched-cancel="${x.id}" aria-label="Cancel scheduled">✕</button></div>`).join('');
+ bar.innerHTML=mine.map(x=>`<div class="schedchip"><span>${esc(x.text)} · ${new Date(x.at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</span><button data-sched-cancel="${x.id}" aria-label="Cancel scheduled">✕</button></div>`).join('');
  bar.querySelectorAll('[data-sched-cancel]').forEach(b=>b.onclick=async()=>{await api('/api/schedule-cancel',{id:b.dataset.schedCancel});toast('Scheduled message cancelled')})}
 $('clockBtn').onclick=()=>{if(!curConv)return;const draft=msgInput.value.trim();
  const d=new Date(Date.now()+3600e3);const pad=n=>String(n).padStart(2,'0');
  const val=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
- openSheet(`<h3>🕐 Schedule message</h3>
+ openSheet(`<h3>Schedule message</h3>
  <input type="text" id="schedText" placeholder="Message" maxlength="2000" value="${esc(draft)}">
  <div style="display:flex;gap:8px;margin-bottom:12px">
  <button class="pbtn" style="margin:0" data-quick="60">In 1 min</button>
  <button class="pbtn" style="margin:0" data-quick="3600">In 1 hour</button>
  <button class="pbtn" style="margin:0" data-quick="86400">Tomorrow</button></div>
- <input type="datetime-local" id="schedAt" value="${val}" style="width:100%;background:#262626;border:1px solid #363636;color:#fff;border-radius:11px;padding:13px 14px;font-size:15px;outline:none;margin-bottom:10px;color-scheme:dark">
+ <input type="datetime-local" id="schedAt" value="${val}" style="width:100%;background:var(--surface);border:1px solid var(--border2);color:var(--text);border-radius:11px;padding:13px 14px;font-size:15px;outline:none;margin-bottom:10px;color-scheme:var(--scheme)">
  <button class="primary" style="max-width:none" id="schedGo">Schedule</button>`);
  let quickSec=0;
  const fmtLocal=t=>{const x=new Date(t);return x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate())+'T'+pad(x.getHours())+':'+pad(x.getMinutes())};
  document.querySelectorAll('[data-quick]').forEach(b=>b.onclick=()=>{quickSec=+b.dataset.quick;
   $('schedAt').value=fmtLocal(Date.now()+quickSec*1000);
-  document.querySelectorAll('[data-quick]').forEach(x=>x.style.background=x===b?'#0095f6':'#262626')});
+  document.querySelectorAll('[data-quick]').forEach(x=>x.style.background=x===b?'#0095f6':'var(--surface)')});
  $('schedAt').addEventListener('input',()=>{quickSec=0;
-  document.querySelectorAll('[data-quick]').forEach(x=>x.style.background='#262626')});
+  document.querySelectorAll('[data-quick]').forEach(x=>x.style.background='var(--surface)')});
  $('schedGo').onclick=async()=>{const text=$('schedText').value.trim();if(!text){toast('Write a message first');return}
   const at=quickSec?Date.now()+quickSec*1000:new Date($('schedAt').value).getTime();
   const j=await api('/api/schedule',{convId:curConv,text,at,vanish,replyToId:replyTo?replyTo.id:null});
@@ -544,7 +613,7 @@ $('clockBtn').onclick=()=>{if(!curConv)return;const draft=msgInput.value.trim();
    toast('Scheduled for '+new Date(at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}
   else toast(j.error||'Schedule failed')}};
 $('doodleBtn').onclick=()=>{if(!curConv)return;
- openSheet(`<h3>🎨 Draw something</h3><canvas id="doodleCanvas" width="640" height="640"></canvas>
+ openSheet(`<h3>Draw something</h3><canvas id="doodleCanvas" width="640" height="640"></canvas>
  <div style="display:flex;gap:8px;align-items:center;margin:14px 0">
  ${['#000000','#d62976','#0095f6','#2ee66b','#fa7e1e','#962fbf'].map(c=>`<button data-color="${c}" style="width:34px;height:34px;border-radius:50%;background:${c};border:2px solid #555"></button>`).join('')}
  <button class="pbtn" style="margin:0;flex:1" id="doodleClear">Clear</button></div>
@@ -566,7 +635,7 @@ $('doodleBtn').onclick=()=>{if(!curConv)return;
  $('doodleClear').onclick=()=>{ctx.fillStyle='#ffffff';ctx.fillRect(0,0,cv.width,cv.height);drawn=false};
  $('doodleSend').onclick=async()=>{if(!drawn){toast('Draw something first');return}
   const data=cv.toDataURL('image/jpeg',0.85);closeSheet();
-  await api('/api/send',{convId:curConv,photo:data,text:'🎨 Drawing',vanish});renderThread(true)}};
+  await api('/api/send',{convId:curConv,photo:data,text:'Drawing',vanish});renderThread(true)}};
 boot();
 </script>
 </body></html>

@@ -11,7 +11,7 @@ function convView(c,meId){const ms=msgs.filter(m=>m.convId===c.id&&!m.deleted);c
  const unread=ms.filter(m=>m.senderId!==meId&&m.time>rd).length;
  const typ=Object.entries(typingMap.get(c.id)||{}).filter(([id,t])=>id!==meId&&Date.now()-t<4000).map(([id])=>users.get(id)?.name).filter(Boolean);
  let name=c.name;if(c.type==='dm'){const o=c.members.find(id=>id!==meId);name=users.get(o)?.name||'Chat'}
- return{id:c.id,type:c.type,name,members:c.members,unread,typing:typ,theme:c.theme||'default',pins:c.pins||[],last:last?{text:last.unsent?'Message unsent':last.heart?'❤️':last.poll?'📊 Poll':last.voice?'🎤 Voice note':last.photo?'📷 Photo':last.text,time:last.time,senderId:last.senderId}:null,updated:last?last.time:c.created}}
+ return{id:c.id,type:c.type,name,members:c.members,unread,typing:typ,theme:c.theme||'default',pins:c.pins||[],adminId:c.adminId||null,last:last?{text:last.unsent?'Message unsent':last.heart?'Heart':last.poll?'Poll':last.voice?'Voice note':last.photo?'Photo':last.text,time:last.time,senderId:last.senderId}:null,updated:last?last.time:c.created}}
 function msgView(m,meId){const r=reactions.get(m.id)||{};const counts={};let mine=null;for(const[u,e]of Object.entries(r)){counts[e]=(counts[e]||0)+1;if(u===meId)mine=e}
  const rd=reads.get(m.convId)||{};const seenBy=Object.entries(rd).filter(([u,t])=>u!==m.senderId&&t>=m.time).map(([u])=>u);
  return{...m,senderName:users.get(m.senderId)?.name||'?',reactions:counts,myReaction:mine,seenBy,
@@ -20,11 +20,12 @@ function state(meId){const myConvs=[...convs.values()].filter(c=>c.members.inclu
  return{me:pubUser(users.get(meId)),users:[...users.values()].map(pubUser),
  convs:myConvs.map(c=>convView(c,meId)).sort((a,b)=>b.updated-a.updated),
  messages:msgs.filter(m=>!m.deleted&&myConvs.some(c=>c.id===m.convId)).slice(-500).map(m=>msgView(m,meId)),
+ pinned:msgs.filter(m=>!m.deleted&&myConvs.some(c=>(c.pins||[]).includes(m.id))).map(m=>msgView(m,meId)),
  scheduled:scheduled.filter(x=>x.senderId===meId).map(x=>({id:x.id,convId:x.convId,text:x.text,at:x.at}))}}
 function sendSSE(c,obj){try{c.res.write(`data: ${JSON.stringify(obj)}\n\n`)}catch{}}
 function pushToMembers(convId){const c=convs.get(convId);if(!c)return;for(const cl of clients)if(c.members.includes(cl.userId))sendSSE(cl,{type:'state',state:state(cl.userId)})}
 function pushAll(){for(const cl of clients)sendSSE(cl,{type:'state',state:state(cl.userId)})}
-function replyPreview(rm){return rm.unsent?'Message unsent':rm.heart?'❤️':rm.poll?'📊 Poll: '+rm.poll.question.slice(0,80):rm.voice?'🎤 Voice note':rm.photo?'📷 Photo':rm.text.slice(0,120)}
+function replyPreview(rm){return rm.unsent?'Message unsent':rm.heart?'Heart':rm.poll?'Poll: '+rm.poll.question.slice(0,80):rm.voice?'Voice note':rm.photo?'Photo':rm.text.slice(0,120)}
 function auth(d){const id=sessions.get(d.sessionId);return id?users.get(id):null}
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://x');
@@ -49,7 +50,7 @@ const server=http.createServer((req,res)=>{
    pushAll();return json(200,{ok:true,convId:c.id,state:state(me.id)})}
   if(p==='/api/group'){const ids=[...new Set((d.memberIds||[]).filter(id=>users.has(id)&&id!==me.id))];
    if(!ids.length)return json(400,{ok:false,error:'Select at least one person'});
-   const c={id:uid(),type:'group',name:String(d.name||'').trim().slice(0,40)||'Group',members:[me.id,...ids],created:Date.now(),theme:'default',pins:[]};
+   const c={id:uid(),type:'group',name:String(d.name||'').trim().slice(0,40)||'Group',members:[me.id,...ids],created:Date.now(),theme:'default',pins:[],adminId:me.id};
    convs.set(c.id,c);pushAll();return json(200,{ok:true,convId:c.id,state:state(me.id)})}
   if(p==='/api/note'){me.note=String(d.text||'').trim().slice(0,60);me.noteAt=Date.now();pushAll();return json(200,{ok:true,state:state(me.id)})}
   if(p==='/api/rename'){const name=String(d.name||'').trim().slice(0,30);if(!name)return json(400,{ok:false});
@@ -60,8 +61,10 @@ const server=http.createServer((req,res)=>{
    if(!c||c.type!=='group')return json(400,{ok:false,error:'Not a group'});
    if(!c.members.includes(me.id))return json(403,{ok:false,error:'You are not in this group'});
    if(p==='/api/group-leave'){c.members=c.members.filter(id=>id!==me.id);
+    if(c.adminId===me.id)c.adminId=c.members[0]||null;
     if(!c.members.length)convs.delete(c.id);
     pushAll();return json(200,{ok:true,state:state(me.id)})}
+   if(c.adminId&&c.adminId!==me.id)return json(403,{ok:false,error:'Only the group admin can add or remove people'});
    const target=users.get(d.userId);if(!target)return json(404,{ok:false,error:'User not found'});
    if(p==='/api/group-add'){if(c.members.includes(target.id))return json(400,{ok:false,error:'Already in group'});
     c.members.push(target.id)}
@@ -72,7 +75,8 @@ const server=http.createServer((req,res)=>{
   if(p==='/api/typing'){if(conv&&conv.members.includes(me.id)){const t=typingMap.get(conv.id)||{};if(d.on)t[me.id]=Date.now();else delete t[me.id];typingMap.set(conv.id,t);pushToMembers(conv.id)}return json(200,{ok:true})}
   if(p==='/api/seen'){if(conv&&conv.members.includes(me.id)){const r=reads.get(conv.id)||{};r[me.id]=Date.now();reads.set(conv.id,r);
     // vanish: dusre ke vanish messages seen hote hi gayab
-    let changed=false;for(const m of msgs)if(m.convId===conv.id&&m.vanish&&!m.deleted&&m.senderId!==me.id){m.deleted=true;changed=true}
+    const seenIds=Array.isArray(d.seenIds)?new Set(d.seenIds.map(String)):null;
+    for(const m of msgs)if(m.convId===conv.id&&m.vanish&&!m.deleted&&m.senderId!==me.id&&(!seenIds||seenIds.has(m.id)))m.deleted=true;
     pushToMembers(conv.id)}return json(200,{ok:true})}
   if(p==='/api/send'){if(!conv||!conv.members.includes(me.id))return json(403,{ok:false});
    const text=String(d.text||'').trim().slice(0,2000);const voice=typeof d.voice==='string'&&d.voice.startsWith('data:audio/')&&d.voice.length<2e6?d.voice:null;
@@ -91,6 +95,11 @@ const server=http.createServer((req,res)=>{
   if(p==='/api/react'){if(!msg)return json(404,{ok:false});const c=convs.get(msg.convId);if(!c.members.includes(me.id))return json(403,{ok:false});
    const r=reactions.get(msg.id)||{};if(r[me.id]===d.emoji)delete r[me.id];else r[me.id]=String(d.emoji||'❤️').slice(0,4);
    reactions.set(msg.id,r);pushToMembers(msg.convId);return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/poll-vote'){if(!msg||!msg.poll)return json(404,{ok:false,error:'Poll not found'});
+   const c=convs.get(msg.convId);if(!c||!c.members.includes(me.id))return json(403,{ok:false});
+   const opt=msg.poll.options[+d.option];if(!opt)return json(400,{ok:false,error:'Invalid option'});
+   for(const o of msg.poll.options)o.votes=o.votes.filter(id=>id!==me.id);
+   opt.votes.push(me.id);pushToMembers(msg.convId);return json(200,{ok:true,state:state(me.id)})}
   if(p==='/api/edit'){if(!msg)return json(404,{ok:false});if(msg.senderId!==me.id)return json(403,{ok:false,error:'not owner'});
    if(msg.vanish)return json(403,{ok:false,error:'Vanish message cannot be edited'});
    const text=String(d.text||'').trim().slice(0,2000);if(!text)return json(400,{ok:false});
