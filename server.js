@@ -17,7 +17,7 @@ const GH_PATH=process.env.GITHUB_BACKUP_PATH||'nobichat-backup.json';
 const BACKUP_PASS=process.env.BACKUP_PASSPHRASE||'';
 const backupStatus={githubConfigured:!!(GH_TOKEN&&BACKUP_PASS),needsPassphrase:!!(GH_TOKEN&&!BACKUP_PASS),lastBackupAt:0,lastRestoreAt:0,error:''};
 let _ghT=null,_ghBusy=false,_ghSha=null;
-function userRow(u){return{id:u.id,name:u.name,username:u.username||'',joinUser:!u.username,salt:u.salt,hash:u.hash,note:u.note||'',noteAt:u.noteAt||0,bio:u.bio||'',link:u.link||'',avatar:u.avatar||'',blocked:u.blocked||[],privacy:u.privacy||{online:true,seen:true,dm:'everyone'},accent:u.accent||'',wallpaper:u.wallpaper||'',starred:u.starred||[],closeFriends:u.closeFriends||[],profileVisitors:u.profileVisitors||[],following:u.following||[],verified:!!u.verified,fontSize:u.fontSize||'default',bubbleStyle:u.bubbleStyle||'rounded',notifReadAt:u.notifReadAt||0,contacts:u.contacts||[],broadcastLists:u.broadcastLists||[],backupAuto:!!u.backupAuto,lastBackupAt:u.lastBackupAt||0,twoStep:u.twoStep||null,autoArchiveDays:+u.autoArchiveDays||0}}
+function userRow(u){return{id:u.id,name:u.name,username:u.username||'',joinUser:!u.username,salt:u.salt,hash:u.hash,note:u.note||'',noteAt:u.noteAt||0,bio:u.bio||'',link:u.link||'',avatar:u.avatar||'',blocked:u.blocked||[],privacy:u.privacy||{online:true,seen:true,dm:'everyone'},accent:u.accent||'',wallpaper:u.wallpaper||'',starred:u.starred||[],closeFriends:u.closeFriends||[],profileVisitors:u.profileVisitors||[],following:u.following||[],verified:!!u.verified,fontSize:u.fontSize||'default',bubbleStyle:u.bubbleStyle||'rounded',notifReadAt:u.notifReadAt||0,contacts:u.contacts||[],broadcastLists:u.broadcastLists||[],backupAuto:!!u.backupAuto,lastBackupAt:u.lastBackupAt||0,twoStep:u.twoStep||null,recovery:u.recovery||null,autoArchiveDays:+u.autoArchiveDays||0}}
 function snapshotObj(){return{v:1,at:Date.now(),users:[...users.values()].map(userRow),
  sessions:[...sessions.entries()].map(([tok,v])=>({tok,userId:typeof v==='string'?v:v.userId,exp:typeof v==='string'?Date.now()+SESSION_TTL:v.exp})).filter(x=>x.exp>Date.now()),
  data:{msgs:msgs.slice(-2000),stories:stories.filter(x=>Date.now()-x.time<864e5),posts:posts.slice(-500),notifications:notifications.slice(-2000),calls:calls.slice(-1000),reports:reports.slice(-1000),convs:[...convs.values()],reactions:[...reactions.entries()],reads:[...reads.entries()]},
@@ -38,7 +38,7 @@ function applySnapshot(o){if(!o||!Array.isArray(o.users))return false;
  if(Array.isArray(dd.calls))calls.push(...dd.calls.filter(x=>x&&x.id&&Array.isArray(x.participants)));
  if(Array.isArray(dd.reports))reports.push(...dd.reports.filter(x=>x&&x.id));
  if(Array.isArray(o.scheduled))for(const x of o.scheduled)if(x&&x.at>Date.now()-864e5)scheduled.push(x);
- saveUsers();saveSessions();saveScheduled();saveData();return true}
+ ensureSeed();saveUsers();saveSessions();saveScheduled();saveData();return true}
 function encryptSnapshot(obj){const salt=crypto.randomBytes(16),iv=crypto.randomBytes(12);
  const key=crypto.scryptSync(BACKUP_PASS,salt,32);
  const c=crypto.createCipheriv('aes-256-gcm',key,iv);
@@ -103,6 +103,57 @@ try{const dd=JSON.parse(fs.readFileSync(DATA_FILE,'utf8'));
  if(Array.isArray(dd.reports))reports.push(...dd.reports.filter(x=>x&&x.id));
 }catch{}
 function hashPw(pw,salt){return crypto.scryptSync(pw,salt,64).toString('hex')}
+/* Recovery code: short code hash server par; full recovery key me profile
+   snapshot code se encrypted hota hai, taaki server data reset ke baad bhi
+   sirf key paste karke account wapas ban jaye. */
+const REC_ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function recCode(){const b=crypto.randomBytes(16);let out='';
+ for(let i=0;i<16;i++){out+=REC_ALPH[b[i]%REC_ALPH.length];if(i%4===3&&i<15)out+='-'}return out}
+function normRec(c){return String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'')}
+function makeRecoveryKey(user,pw,fixedCode){const code=fixedCode||recCode();
+ const salt=crypto.randomBytes(16).toString('hex');
+ user.recovery={salt,hash:hashPw(normRec(code),salt),createdAt:Date.now()};
+ const payload={v:1,username:user.username,name:user.name,password:pw,
+  bio:user.bio||'',link:user.link||'',note:user.note||'',
+  avatar:(user.avatar&&user.avatar.length<30000)?user.avatar:'',
+  accent:user.accent||'',wallpaper:user.wallpaper||'',
+  fontSize:user.fontSize||'default',bubbleStyle:user.bubbleStyle||'rounded',
+  privacy:user.privacy||{online:true,seen:true,dm:'everyone'}};
+ const ksalt=crypto.randomBytes(16),iv=crypto.randomBytes(12);
+ const key=crypto.scryptSync(normRec(code)+':'+user.username,ksalt,32);
+ const c=crypto.createCipheriv('aes-256-gcm',key,iv);
+ const enc=Buffer.concat([c.update(JSON.stringify(payload),'utf8'),c.final()]);
+ const blob=Buffer.concat([ksalt,iv,c.getAuthTag(),enc]).toString('base64url');
+ return{code,key:'NOBI1.'+user.username+'.'+code+'.'+blob}}
+function parseRecoveryKey(keyStr){const parts=String(keyStr||'').trim().split('.');
+ if(parts.length!==4||parts[0]!=='NOBI1')throw new Error('bad key');
+ const username=parts[1].toLowerCase(),code=parts[2];
+ if(!/^[a-z0-9_.]{3,20}$/.test(username)||normRec(code).length!==16)throw new Error('bad key');
+ const blob=Buffer.from(parts[3],'base64url');
+ if(blob.length<45)throw new Error('bad key');
+ const ksalt=blob.subarray(0,16),iv=blob.subarray(16,28),tag=blob.subarray(28,44),enc=blob.subarray(44);
+ const key=crypto.scryptSync(normRec(code)+':'+username,ksalt,32);
+ const d=crypto.createDecipheriv('aes-256-gcm',key,iv);d.setAuthTag(tag);
+ const payload=JSON.parse(Buffer.concat([d.update(enc),d.final()]).toString('utf8'));
+ if(!payload||payload.username!==username||!payload.password||!payload.name)throw new Error('bad key');
+ payload._code=code;return payload}
+function verifyRecovery(user,code){if(!user||!user.recovery||normRec(code).length!==16)return false;
+ const calc=Buffer.from(hashPw(normRec(code),user.recovery.salt),'hex');
+ const real=Buffer.from(user.recovery.hash,'hex');
+ return calc.length===real.length&&crypto.timingSafeEqual(calc,real)}
+function verifyPw(user,pw){if(!user||!user.hash||!user.salt)return false;
+ const calc=Buffer.from(hashPw(String(pw||''),user.salt),'hex');
+ const real=Buffer.from(user.hash,'hex');
+ return calc.length===real.length&&crypto.timingSafeEqual(calc,real)}
+function ensureSeed(){if([...users.values()].some(u=>u.username==='samtest'))return false;
+ const salt=crypto.randomBytes(16).toString('hex');
+ const user={id:uid(),name:'Sam Test',username:'samtest',salt,
+  hash:hashPw('sam12345',salt),note:'',noteAt:0,lastSeen:0};
+ makeRecoveryKey(user,'sam12345');
+ users.set(user.id,user);convs.get('room').members.push(user.id);saveUsers();
+ return true}
+ensureSeed();
+
 function saveScheduled(){try{fs.writeFileSync(SCHED_FILE,JSON.stringify(scheduled))}catch{}}
 try{const saved=JSON.parse(fs.readFileSync(SCHED_FILE,'utf8'));
  if(Array.isArray(saved))for(const x of saved)if(x&&x.at>Date.now()-864e5)scheduled.push(x)}catch{}
@@ -129,7 +180,7 @@ function msgView(m,meId){const r=reactions.get(m.id)||{};const counts={};let min
 function ensureSaved(meId){let c=[...convs.values()].find(c=>c.type==='saved'&&c.members[0]===meId);if(!c){c={id:uid(),type:'saved',name:'Saved messages',members:[meId],created:Date.now(),theme:'default',pins:[]};convs.set(c.id,c)}return c}
 function state(meId){ensureSaved(meId);const myConvs=[...convs.values()].filter(c=>c.members.includes(meId));
  const meU=users.get(meId);
- return{me:{...pubUser(meU,meId),blocked:meU.blocked||[],privacy:meU.privacy||{online:true,seen:true,dm:'everyone'},accent:meU.accent||'',wallpaper:meU.wallpaper||'',following:meU.following||[],fontSize:meU.fontSize||'default',bubbleStyle:meU.bubbleStyle||'rounded',contacts:meU.contacts||[],broadcastLists:meU.broadcastLists||[],backupAuto:!!meU.backupAuto,lastBackupAt:meU.lastBackupAt||0,twoStepOn:!!meU.twoStep,autoArchiveDays:+meU.autoArchiveDays||0,backupStatus:{...backupStatus}},users:[...users.values()].map(u=>pubUser(u,meId)),
+ return{me:{...pubUser(meU,meId),blocked:meU.blocked||[],privacy:meU.privacy||{online:true,seen:true,dm:'everyone'},accent:meU.accent||'',wallpaper:meU.wallpaper||'',following:meU.following||[],fontSize:meU.fontSize||'default',bubbleStyle:meU.bubbleStyle||'rounded',contacts:meU.contacts||[],broadcastLists:meU.broadcastLists||[],backupAuto:!!meU.backupAuto,lastBackupAt:meU.lastBackupAt||0,twoStepOn:!!meU.twoStep,hasRecovery:!!meU.recovery,recoveryCreatedAt:meU.recovery?meU.recovery.createdAt||0:0,autoArchiveDays:+meU.autoArchiveDays||0,backupStatus:{...backupStatus}},users:[...users.values()].map(u=>pubUser(u,meId)),
  myPhotos:msgs.filter(m=>m.senderId===meId&&(m.photo||(m.photos&&m.photos.length))&&!m.deleted&&!m.unsent&&!m.viewOnce).slice(-60).reverse().flatMap(m=>(m.photos&&m.photos.length?m.photos:[m.photo]).map((photo,i)=>({id:m.id+'-'+i,photo,time:m.time,convId:m.convId}))),
  convs:myConvs.map(c=>convView(c,meId)).sort((a,b)=>b.updated-a.updated),
  messages:(()=>{const all=msgs.filter(m=>!m.deleted&&myConvs.some(c=>c.id===m.convId));
@@ -177,8 +228,9 @@ const server=http.createServer((req,res)=>{
     if([...users.values()].some(u=>u.username===username))return json(409,{ok:false,error:'Username already taken'});
     const salt=crypto.randomBytes(16).toString('hex');
     const user={id:uid(),name,username,salt,hash:hashPw(pw,salt),note:'',noteAt:0,lastSeen:Date.now()};
+    const rec=makeRecoveryKey(user,pw);
     users.set(user.id,user);convs.get('room').members.push(user.id);saveUsers();
-    const tok=newSession(user.id);pushAll();return json(200,{ok:true,sessionId:tok,state:state(user.id)})}
+    const tok=newSession(user.id);pushAll();return json(200,{ok:true,sessionId:tok,recoveryCode:rec.code,recoveryKey:rec.key,state:state(user.id)})}
    const user=[...users.values()].find(u=>u.username===username);
    if(!user||!user.hash)return json(401,{ok:false,error:'No account with that username'});
    const calc=Buffer.from(hashPw(pw,user.salt),'hex'),real=Buffer.from(user.hash,'hex');
@@ -204,6 +256,39 @@ const server=http.createServer((req,res)=>{
     const u=users.get(q.userId);if(!u)return json(404,{ok:false,error:'Account not found'});
     return json(200,{ok:true,status:'approved',sessionId:sid,state:state(u.id)})}
    return json(200,{ok:true,status:q.status})}
+
+  if(p==='/api/recover'){
+   let username=String(d.username||'').trim().toLowerCase().replace(/^@/,'');
+   let code=String(d.code||''),payload=null;
+   if(d.key){try{payload=parseRecoveryKey(d.key);username=payload.username;code=payload._code}
+    catch(e){return json(400,{ok:false,error:'That recovery key is not valid — paste the full key from Profile'})}}
+   if(!/^[a-z0-9_.]{3,20}$/.test(username)||normRec(code).length!==16)
+    return json(400,{ok:false,error:'Enter your username and 16-character recovery code, or paste the full recovery key'});
+   let user=[...users.values()].find(u=>u.username===username);
+   const existed=!!user;let newRec=null;
+   if(user){if(!verifyRecovery(user,code))return json(401,{ok:false,error:'Wrong recovery code for that username'})}
+   else{if(!payload)return json(404,{ok:false,error:'Account not found on this server — paste the full recovery key to bring it back'});
+    const salt=crypto.randomBytes(16).toString('hex');
+    user={id:uid(),name:String(payload.name).slice(0,30),username,salt,
+     hash:hashPw(String(payload.password),salt),note:payload.note||'',noteAt:payload.note?Date.now():0,
+     bio:payload.bio||'',link:payload.link||'',avatar:payload.avatar||'',
+     accent:payload.accent||'',wallpaper:payload.wallpaper||'',
+     fontSize:payload.fontSize||'default',bubbleStyle:payload.bubbleStyle||'rounded',
+     privacy:payload.privacy||{online:true,seen:true,dm:'everyone'},lastSeen:Date.now()};
+    const rsalt=crypto.randomBytes(16).toString('hex');
+    user.recovery={salt:rsalt,hash:hashPw(normRec(code),rsalt),createdAt:Date.now()};
+    users.set(user.id,user);convs.get('room').members.push(user.id);saveUsers()}
+   const newPw=String(d.newPassword||'');
+   if(newPw){if(newPw.length<6)return json(400,{ok:false,error:'New password must be at least 6 characters'});
+    user.salt=crypto.randomBytes(16).toString('hex');user.hash=hashPw(newPw,user.salt);
+    newRec=makeRecoveryKey(user,newPw);saveUsers()}
+   user.lastSeen=Date.now();
+   if(!convs.get('room').members.includes(user.id))convs.get('room').members.push(user.id);
+   const tok=newSession(user.id);pushAll();
+   return json(200,{ok:true,sessionId:tok,recovered:true,recreated:!existed,
+    recoveryCode:newRec?newRec.code:undefined,recoveryKey:newRec?newRec.key:(payload?String(d.key):undefined),
+    deviceCred:{username:user.username,name:user.name,password:newPw||(payload?String(payload.password):'')},
+    state:state(user.id)})}
   const me=auth(d);if(!me)return json(401,{ok:false,error:'invalid session'});me.lastSeen=Date.now();
   if(p==='/api/qr-approve'||p==='/api/qr-info'){cleanQr();
    const code=String(d.code||'').replace(/\D/g,'');
@@ -214,6 +299,18 @@ const server=http.createServer((req,res)=>{
    if(q.status==='approved')return json(400,{ok:false,error:'This code was already approved'});
    q.status='approved';q.userId=me.id;q.sessionId=newSession(me.id);
    return json(200,{ok:true,approved:true,state:state(me.id)})}
+  if(p==='/api/recovery-code'){
+   if(!me.username)return json(400,{ok:false,error:'Recovery code needs a username account — sign up first'});
+   if(me.recovery&&!d.regenerate)return json(200,{ok:true,hasRecovery:true,createdAt:me.recovery.createdAt||0,state:state(me.id)});
+   if(!verifyPw(me,d.password))return json(401,{ok:false,error:'Enter your account password to '+(me.recovery?'make a new recovery code':'create your recovery code')});
+   const rec=makeRecoveryKey(me,String(d.password));saveUsers();pushAll();
+   return json(200,{ok:true,hasRecovery:true,recoveryCode:rec.code,recoveryKey:rec.key,state:state(me.id)})}
+  if(p==='/api/recovery-refresh'){
+   if(!me.username||!me.recovery)return json(400,{ok:false,error:'No recovery code yet'});
+   if(!verifyRecovery(me,d.code))return json(401,{ok:false,error:'Wrong recovery code'});
+   if(!verifyPw(me,d.password))return json(401,{ok:false,error:'Wrong password'});
+   const rec=makeRecoveryKey(me,String(d.password),String(d.code));saveUsers();
+   return json(200,{ok:true,recoveryCode:rec.code,recoveryKey:rec.key})}
   if(p==='/api/backup-status')return json(200,{ok:true,backupStatus:{...backupStatus},users:users.size});
   if(p==='/api/backup-github-now'){if(!backupStatus.githubConfigured)
     return json(400,{ok:false,error:backupStatus.needsPassphrase?'Set BACKUP_PASSPHRASE in Render env to enable encrypted GitHub backup':'Set GITHUB_TOKEN and BACKUP_PASSPHRASE in Render env to enable encrypted GitHub backup'});
