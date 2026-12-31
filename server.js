@@ -17,7 +17,7 @@ const GH_PATH=process.env.GITHUB_BACKUP_PATH||'nobichat-backup.json';
 const BACKUP_PASS=process.env.BACKUP_PASSPHRASE||'';
 const backupStatus={githubConfigured:!!(GH_TOKEN&&BACKUP_PASS),needsPassphrase:!!(GH_TOKEN&&!BACKUP_PASS),lastBackupAt:0,lastRestoreAt:0,error:''};
 let _ghT=null,_ghBusy=false,_ghSha=null;
-function userRow(u){return{id:u.id,name:u.name,username:u.username||'',joinUser:!u.username,salt:u.salt,hash:u.hash,note:u.note||'',noteAt:u.noteAt||0,bio:u.bio||'',link:u.link||'',avatar:u.avatar||'',blocked:u.blocked||[],privacy:u.privacy||{online:true,seen:true,dm:'everyone'},accent:u.accent||'',wallpaper:u.wallpaper||'',starred:u.starred||[],closeFriends:u.closeFriends||[],profileVisitors:u.profileVisitors||[],following:u.following||[],verified:!!u.verified,fontSize:u.fontSize||'default',bubbleStyle:u.bubbleStyle||'rounded',notifReadAt:u.notifReadAt||0,contacts:u.contacts||[],broadcastLists:u.broadcastLists||[],backupAuto:!!u.backupAuto,lastBackupAt:u.lastBackupAt||0,twoStep:u.twoStep||null,recovery:u.recovery||null,autoArchiveDays:+u.autoArchiveDays||0}}
+function userRow(u){return{id:u.id,name:u.name,username:u.username||'',joinUser:!u.username,salt:u.salt,hash:u.hash,note:u.note||'',noteAt:u.noteAt||0,bio:u.bio||'',link:u.link||'',avatar:u.avatar||'',blocked:u.blocked||[],privacy:u.privacy||{online:true,seen:true,dm:'everyone'},accent:u.accent||'',wallpaper:u.wallpaper||'',starred:u.starred||[],closeFriends:u.closeFriends||[],profileVisitors:u.profileVisitors||[],following:u.following||[],verified:!!u.verified,fontSize:u.fontSize||'default',bubbleStyle:u.bubbleStyle||'rounded',notifReadAt:u.notifReadAt||0,contacts:u.contacts||[],broadcastLists:u.broadcastLists||[],backupAuto:!!u.backupAuto,lastBackupAt:u.lastBackupAt||0,twoStep:u.twoStep||null,recovery:u.recovery||null,autoArchiveDays:+u.autoArchiveDays||0,mediaAutoDownload:u.mediaAutoDownload!==false,wallpaperBlur:Math.max(0,Math.min(24,+u.wallpaperBlur||0)),pushSubs:Array.isArray(u.pushSubs)?u.pushSubs.slice(-10):[]}}
 function snapshotObj(){return{v:1,at:Date.now(),users:[...users.values()].map(userRow),
  sessions:[...sessions.entries()].map(([tok,v])=>({tok,userId:typeof v==='string'?v:v.userId,exp:typeof v==='string'?Date.now()+SESSION_TTL:v.exp})).filter(x=>x.exp>Date.now()),
  data:{msgs:msgs.slice(-2000),stories:stories.filter(x=>Date.now()-x.time<864e5),posts:posts.slice(-500),notifications:notifications.slice(-2000),calls:calls.slice(-1000),reports:reports.slice(-1000),convs:[...convs.values()],reactions:[...reactions.entries()],reads:[...reads.entries()]},
@@ -169,7 +169,7 @@ function convView(c,meId){const ms=msgs.filter(m=>m.convId===c.id&&!m.deleted);c
  let name=c.name;if(c.type==='dm'){const o=c.members.find(id=>id!==meId);name=users.get(o)?.name||'Chat'}
  const pf=(c.prefs||{})[meId]||{};const mentionUnread=ms.filter(m=>m.senderId!==meId&&m.time>rd&&(m.mentions||[]).includes(meId)).length;
  const upd=last?last.time:c.created;const meU=users.get(meId);const autoArch=!!(meU&&+meU.autoArchiveDays>0&&!pf.pin&&!pf.fav&&unread===0&&Date.now()-upd>+meU.autoArchiveDays*864e5);
- return{id:c.id,type:c.type,name:c.type==='saved'?'Saved messages':name,photo:c.photo||'',members:c.members,unread,mentionUnread,typing:typ,theme:c.theme||'default',wallpaper:pf.wallpaper||'',pins:c.pins||[],adminId:c.adminId||null,disappearing:c.disappearing||0,inviteCode:(c.type==='group'||c.type==='channel')?(c.inviteCode||null):null,followers:c.type==='channel'?c.members.length:undefined,desc:c.desc||'',pinnedChat:!!pf.pin,pinOrder:+pf.pinOrder||0,muted:!!pf.mute,personalTheme:pf.personalTheme||'',admins:[...new Set([c.adminId,...(c.admins||[])].filter(Boolean))],mutedMembers:c.mutedMembers||[],announcement:c.announcement||null,slowMode:c.slowMode||0,slowWait:(()=>{if(!c.slowMode||c.adminId===meId||(c.admins||[]).includes(meId))return 0;const mine=msgs.filter(m=>m.convId===c.id&&m.senderId===meId&&!m.deleted);const last=mine[mine.length-1];return last?Math.max(0,Math.ceil((last.time+c.slowMode*1000-Date.now())/1000)):0})(),archived:!!pf.archive||autoArch,autoArchived:autoArch&&!pf.archive,favourite:!!pf.fav,last:last?{text:last.unsent?'Message unsent':last.file?'Document':last.viewOnce?'View once photo':last.location?'Location':last.contact?'Contact card':last.sticker?'Sticker':last.heart?'Heart':last.poll?'Poll':last.voice?'Voice note':(last.photos&&last.photos.length)?last.photos.length+' photos':last.photo?'Photo':last.text,time:last.time,senderId:last.senderId}:null,updated:upd}}
+ return{id:c.id,type:c.type,name:c.type==='saved'?'Saved messages':name,photo:c.photo||'',members:c.members,unread,mentionUnread,typing:typ,theme:c.theme||'default',wallpaper:pf.wallpaper||'',pins:c.pins||[],adminId:c.adminId||null,disappearing:c.disappearing||0,inviteCode:(c.type==='group'||c.type==='channel')?(c.inviteCode||null):null,followers:c.type==='channel'?c.members.length:undefined,desc:c.desc||'',pinnedChat:!!pf.pin,pinOrder:+pf.pinOrder||0,muted:!!pf.mute,personalTheme:pf.personalTheme||'',admins:[...new Set([c.adminId,...(c.admins||[])].filter(Boolean))],mutedMembers:c.mutedMembers||[],announcement:c.announcement||null,slowMode:c.slowMode||0,slowWait:(()=>{if(!c.slowMode||c.adminId===meId||(c.admins||[]).includes(meId))return 0;const mine=msgs.filter(m=>m.convId===c.id&&m.senderId===meId&&!m.deleted);const last=mine[mine.length-1];return last?Math.max(0,Math.ceil((last.time+c.slowMode*1000-Date.now())/1000)):0})(),readAt:rd,wallpaperBlur:Math.max(0,Math.min(24,+pf.wallpaperBlur||0)),archived:!!pf.archive||autoArch,autoArchived:autoArch&&!pf.archive,favourite:!!pf.fav,last:last?{text:last.unsent?'Message unsent':last.file?'Document':last.viewOnce?'View once photo':last.location?'Location':last.contact?'Contact card':last.sticker?'Sticker':last.heart?'Heart':last.poll?'Poll':last.voice?'Voice note':(last.photos&&last.photos.length)?last.photos.length+' photos':last.photo?'Photo':last.text,time:last.time,senderId:last.senderId}:null,updated:upd}}
 function msgView(m,meId){const r=reactions.get(m.id)||{};const counts={};let mine=null;for(const[u,e]of Object.entries(r)){counts[e]=(counts[e]||0)+1;if(u===meId)mine=e}
  const rd=reads.get(m.convId)||{};const seenBy=Object.entries(rd).filter(([u,t])=>u!==m.senderId&&t>=m.time&&(users.get(u)?.privacy?.seen!==false)).map(([u])=>u);
  const conv=convs.get(m.convId);const others=conv?conv.members.filter(u=>u!==m.senderId):[];
@@ -180,7 +180,7 @@ function msgView(m,meId){const r=reactions.get(m.id)||{};const counts={};let min
 function ensureSaved(meId){let c=[...convs.values()].find(c=>c.type==='saved'&&c.members[0]===meId);if(!c){c={id:uid(),type:'saved',name:'Saved messages',members:[meId],created:Date.now(),theme:'default',pins:[]};convs.set(c.id,c)}return c}
 function state(meId){ensureSaved(meId);const myConvs=[...convs.values()].filter(c=>c.members.includes(meId));
  const meU=users.get(meId);
- return{me:{...pubUser(meU,meId),blocked:meU.blocked||[],privacy:meU.privacy||{online:true,seen:true,dm:'everyone'},accent:meU.accent||'',wallpaper:meU.wallpaper||'',following:meU.following||[],fontSize:meU.fontSize||'default',bubbleStyle:meU.bubbleStyle||'rounded',contacts:meU.contacts||[],broadcastLists:meU.broadcastLists||[],backupAuto:!!meU.backupAuto,lastBackupAt:meU.lastBackupAt||0,twoStepOn:!!meU.twoStep,hasRecovery:!!meU.recovery,recoveryCreatedAt:meU.recovery?meU.recovery.createdAt||0:0,autoArchiveDays:+meU.autoArchiveDays||0,backupStatus:{...backupStatus}},users:[...users.values()].map(u=>pubUser(u,meId)),
+ return{me:{...pubUser(meU,meId),blocked:meU.blocked||[],privacy:meU.privacy||{online:true,seen:true,dm:'everyone'},accent:meU.accent||'',wallpaper:meU.wallpaper||'',following:meU.following||[],fontSize:meU.fontSize||'default',bubbleStyle:meU.bubbleStyle||'rounded',contacts:meU.contacts||[],broadcastLists:meU.broadcastLists||[],backupAuto:!!meU.backupAuto,lastBackupAt:meU.lastBackupAt||0,twoStepOn:!!meU.twoStep,hasRecovery:!!meU.recovery,recoveryCreatedAt:meU.recovery?meU.recovery.createdAt||0:0,autoArchiveDays:+meU.autoArchiveDays||0,mediaAutoDownload:meU.mediaAutoDownload!==false,wallpaperBlur:Math.max(0,Math.min(24,+meU.wallpaperBlur||0)),pushDevices:(meU.pushSubs||[]).length,backupStatus:{...backupStatus}},users:[...users.values()].map(u=>pubUser(u,meId)),
  myPhotos:msgs.filter(m=>m.senderId===meId&&(m.photo||(m.photos&&m.photos.length))&&!m.deleted&&!m.unsent&&!m.viewOnce).slice(-60).reverse().flatMap(m=>(m.photos&&m.photos.length?m.photos:[m.photo]).map((photo,i)=>({id:m.id+'-'+i,photo,time:m.time,convId:m.convId}))),
  convs:myConvs.map(c=>convView(c,meId)).sort((a,b)=>b.updated-a.updated),
  messages:(()=>{const all=msgs.filter(m=>!m.deleted&&myConvs.some(c=>c.id===m.convId));
@@ -207,6 +207,85 @@ function auth(d){const v=sessions.get(d.sessionId);if(!v)return null;
  const userId=typeof v==='string'?v:v.userId;
  if(typeof v!=='string'&&v.exp<Date.now()){sessions.delete(d.sessionId);saveSessions();return null}
  return users.get(userId)||null}
+
+/* ---- Web Push (real: VAPID ES256 + RFC 8291 aes128gcm, no npm deps) ---- */
+const VAPID_FILE=path.join(DATA_DIR,'vapid.json');
+let _vapid=null;
+function b64url(buf){return Buffer.from(buf).toString('base64url')}
+function vapidKeys(){
+ if(_vapid)return _vapid;
+ try{const o=JSON.parse(fs.readFileSync(VAPID_FILE,'utf8'));
+  if(o&&o.publicKey&&o.privateKey){_vapid=o;return _vapid}}catch{}
+ const {publicKey,privateKey}=crypto.generateKeyPairSync('ec',{namedCurve:'P-256'});
+ const jwkPub=publicKey.export({format:'jwk'}),jwkPriv=privateKey.export({format:'jwk'});
+ const rawPub=Buffer.concat([Buffer.from([4]),Buffer.from(jwkPub.x,'base64url'),Buffer.from(jwkPub.y,'base64url')]);
+ _vapid={publicKey:b64url(rawPub),privateKey:jwkPriv.d,x:jwkPub.x,y:jwkPub.y};
+ try{fs.writeFileSync(VAPID_FILE,JSON.stringify(_vapid))}catch{}
+ return _vapid}
+function vapidPublicKey(){return vapidKeys().publicKey}
+function vapidJwt(endpoint){
+ const v=vapidKeys();const aud=new URL(endpoint).origin;
+ const header=b64url(JSON.stringify({typ:'JWT',alg:'ES256'}));
+ const payload=b64url(JSON.stringify({aud,exp:Math.floor(Date.now()/1000)+12*3600,
+  sub:process.env.VAPID_SUBJECT||'mailto:support@nobichat.onrender.com'}));
+ const input=header+'.'+payload;
+ const key=crypto.createPrivateKey({format:'jwk',key:{kty:'EC',crv:'P-256',x:v.x,y:v.y,d:v.privateKey}});
+ const sig=crypto.sign('sha256',Buffer.from(input),{key,dsaEncoding:'ieee-p1363'});
+ return input+'.'+b64url(sig)}
+function hkdf(salt,ikm,info,len){
+ const prk=crypto.createHmac('sha256',salt).update(ikm).digest();
+ const out=[];let t=Buffer.alloc(0);
+ for(let i=1;Buffer.concat(out).length<len;i++){
+  t=crypto.createHmac('sha256',prk).update(Buffer.concat([t,Buffer.from(info),Buffer.from([i])])).digest();
+  out.push(t)}
+ return Buffer.concat(out).subarray(0,len)}
+function encryptPush(subscription,plaintext){
+ const uaPub=Buffer.from(subscription.keys.p256dh,'base64url');
+ const authSecret=Buffer.from(subscription.keys.auth,'base64url');
+ const ecdh=crypto.createECDH('prime256v1');ecdh.generateKeys();
+ const asPub=ecdh.getPublicKey();
+ const shared=ecdh.computeSecret(uaPub);
+ const salt=crypto.randomBytes(16);
+ const keyInfo=Buffer.concat([Buffer.from('WebPush: info\0'),uaPub,asPub]);
+ const ikm=hkdf(authSecret,shared,keyInfo,32);
+ const cek=hkdf(salt,ikm,Buffer.from('Content-Encoding: aes128gcm\0'),16);
+ const nonce=hkdf(salt,ikm,Buffer.from('Content-Encoding: nonce\0'),12);
+ const record=Buffer.concat([Buffer.from(plaintext),Buffer.from([2])]);
+ const cipher=crypto.createCipheriv('aes-128-gcm',cek,nonce);
+ const enc=Buffer.concat([cipher.update(record),cipher.final(),cipher.getAuthTag()]);
+ const rs=Buffer.alloc(4);rs.writeUInt32BE(4096,0);
+ const header=Buffer.concat([salt,rs,Buffer.from([asPub.length]),asPub]);
+ return Buffer.concat([header,enc])}
+async function sendOnePush(userId,sub,payload){
+ try{
+  const body=encryptPush(sub,JSON.stringify(payload));
+  const u=new URL(sub.endpoint);
+  const status=await new Promise(resolve=>{
+   const r=https.request({hostname:u.hostname,path:u.pathname+u.search,method:'POST',timeout:15000,
+    headers:{'Content-Type':'application/octet-stream','Content-Encoding':'aes128gcm',
+     'Content-Length':body.length,TTL:'86400',Urgency:'high',
+     Authorization:'vapid t='+vapidJwt(sub.endpoint)+', k='+vapidPublicKey()}},
+    res=>{res.resume();res.on('end',()=>resolve(res.statusCode))});
+   r.on('error',()=>resolve(0));r.on('timeout',()=>{r.destroy();resolve(0)});
+   r.write(body);r.end()});
+  if(status===404||status===410){
+   const u2=users.get(userId);
+   if(u2){u2.pushSubs=(u2.pushSubs||[]).filter(x=>x.endpoint!==sub.endpoint);saveUsers()}}
+  return status}catch(e){return 0}}
+function sendWebPush(conv,m,sender){
+ try{
+  const body=m.heart?'Sent a heart':m.photo||m.photos?'Sent a photo':m.voice?'Sent a voice note'
+   :m.poll?'Poll: '+m.poll.question:m.file?'Sent a document':(m.text||'New message').slice(0,120);
+  for(const id of conv.members){
+   if(id===sender.id)continue;
+   const u=users.get(id);if(!u||!(u.pushSubs||[]).length)continue;
+   const pref=(conv.prefs||{})[id]||{};
+   if(pref.mute&&!(m.mentions||[]).includes(id))continue;
+   const payload={title:(conv.type==='group'||conv.type==='room'?conv.name+' · ':'')+sender.name,
+    body,convId:conv.id,msgId:m.id,url:'/'};
+   for(const sub of u.pushSubs)sendOnePush(id,sub,payload)}
+ }catch(e){}}
+
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://x');
  if(url.pathname==='/events'){const sid=url.searchParams.get('sessionId');const me=auth({sessionId:sid});
@@ -311,6 +390,17 @@ const server=http.createServer((req,res)=>{
    if(!verifyPw(me,d.password))return json(401,{ok:false,error:'Wrong password'});
    const rec=makeRecoveryKey(me,String(d.password),String(d.code));saveUsers();
    return json(200,{ok:true,recoveryCode:rec.code,recoveryKey:rec.key})}
+  if(p==='/api/push-key')return json(200,{ok:true,publicKey:vapidPublicKey(),devices:(me.pushSubs||[]).length});
+  if(p==='/api/push-subscribe'){const sub=d.subscription;
+   if(!sub||typeof sub.endpoint!=='string'||!sub.endpoint.startsWith('https://')||!sub.keys||!sub.keys.p256dh||!sub.keys.auth)
+    return json(400,{ok:false,error:'Invalid push subscription'});
+   me.pushSubs=(me.pushSubs||[]).filter(x=>x.endpoint!==sub.endpoint);
+   me.pushSubs.push({endpoint:sub.endpoint.slice(0,1000),keys:{p256dh:String(sub.keys.p256dh).slice(0,200),auth:String(sub.keys.auth).slice(0,100)},at:Date.now()});
+   me.pushSubs=me.pushSubs.slice(-10);saveUsers();
+   return json(200,{ok:true,devices:me.pushSubs.length,state:state(me.id)})}
+  if(p==='/api/push-unsubscribe'){const ep=String(d.endpoint||'');
+   me.pushSubs=(me.pushSubs||[]).filter(x=>x.endpoint!==ep);saveUsers();
+   return json(200,{ok:true,devices:me.pushSubs.length,state:state(me.id)})}
   if(p==='/api/backup-status')return json(200,{ok:true,backupStatus:{...backupStatus},users:users.size});
   if(p==='/api/backup-github-now'){if(!backupStatus.githubConfigured)
     return json(400,{ok:false,error:backupStatus.needsPassphrase?'Set BACKUP_PASSPHRASE in Render env to enable encrypted GitHub backup':'Set GITHUB_TOKEN and BACKUP_PASSPHRASE in Render env to enable encrypted GitHub backup'});
@@ -326,6 +416,7 @@ const server=http.createServer((req,res)=>{
      pf.pinOrder=Date.now()}pf.pin=!!d.pin;if(!pf.pin)pf.pinOrder=0}
    if(Array.isArray(d.pinOrder)){const ids=d.pinOrder.filter(id=>{const x=convs.get(id);return x&&x.members.includes(me.id)&&(x.prefs||{})[me.id]?.pin});
     ids.forEach((id,i)=>{convs.get(id).prefs[me.id].pinOrder=i+1})}
+   if('wallpaperBlur'in d)pf.wallpaperBlur=Math.max(0,Math.min(24,+d.wallpaperBlur||0));
    if('fav'in d)pf.fav=!!d.fav;if('mute'in d)pf.mute=!!d.mute;if('archive'in d)pf.archive=!!d.archive;
    if(d.markUnread){const ms=msgs.filter(m=>m.convId===c.id&&!m.deleted&&m.senderId!==me.id);
     const r=reads.get(c.id)||{};r[me.id]=ms.length?ms[ms.length-1].time-1:0;reads.set(c.id,r)}
@@ -375,7 +466,7 @@ const server=http.createServer((req,res)=>{
   if(p==='/api/privacy'){me.privacy=me.privacy||{online:true,seen:true};
    if('online'in d)me.privacy.online=!!d.online;if('seen'in d)me.privacy.seen=!!d.seen;if(d.dm==='everyone'||d.dm==='nobody')me.privacy.dm=d.dm;
    saveUsers();pushAll();return json(200,{ok:true,state:state(me.id)})}
-  if(p==='/api/prefs'){if(typeof d.accent==='string')me.accent=d.accent.slice(0,20);if(typeof d.wallpaper==='string')me.wallpaper=d.wallpaper.slice(0,20);if('verified'in d)me.verified=!!d.verified;if(['small','default','large'].includes(d.fontSize))me.fontSize=d.fontSize;if(['rounded','sharp','pill'].includes(d.bubbleStyle))me.bubbleStyle=d.bubbleStyle;if('autoArchiveDays'in d)me.autoArchiveDays=Math.max(0,Math.min(365,+d.autoArchiveDays||0));saveUsers();pushAll();return json(200,{ok:true,state:state(me.id)})}
+  if(p==='/api/prefs'){if(typeof d.accent==='string')me.accent=d.accent.slice(0,20);if(typeof d.wallpaper==='string')me.wallpaper=d.wallpaper.slice(0,20);if('verified'in d)me.verified=!!d.verified;if(['small','default','large'].includes(d.fontSize))me.fontSize=d.fontSize;if(['rounded','sharp','pill'].includes(d.bubbleStyle))me.bubbleStyle=d.bubbleStyle;if('autoArchiveDays'in d)me.autoArchiveDays=Math.max(0,Math.min(365,+d.autoArchiveDays||0));if('mediaAutoDownload'in d)me.mediaAutoDownload=!!d.mediaAutoDownload;if('wallpaperBlur'in d)me.wallpaperBlur=Math.max(0,Math.min(24,+d.wallpaperBlur||0));saveUsers();pushAll();return json(200,{ok:true,state:state(me.id)})}
   if(p==='/api/block'){const target=users.get(d.userId);if(!target||target.id===me.id)return json(400,{ok:false});
    me.blocked=me.blocked||[];const on=d.block!==false;
    me.blocked=on?[...new Set([...me.blocked,target.id])]:me.blocked.filter(id=>id!==target.id);
@@ -491,8 +582,10 @@ const server=http.createServer((req,res)=>{
    if(!text&&!photo&&!photos&&!voice&&!d.heart&&!poll&&!location&&!contact&&!sticker&&!file)return json(400,{ok:false});
    let replyTo=null;if(d.replyToId){const rm=msgs.find(m=>m.id===d.replyToId&&m.convId===conv.id&&!m.deleted);
     if(rm)replyTo={id:rm.id,name:users.get(rm.senderId)?.name||'?',text:replyPreview(rm)}}
-   const mentions=conv.members.filter(id=>id!==me.id&&users.get(id)?.username&&new RegExp('@'+users.get(id).username.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(text));
-   const m={id:uid(),convId:conv.id,senderId:me.id,text,photo:photos?null:photo,photos,viewOnce,spoiler:!!d.spoiler&&(!!photo||!!photos),voiceTranscript:voice?String(d.voiceTranscript||'').trim().slice(0,1000):'',viewedBy:[],voice,heart:!!d.heart,unsent:false,replyTo,edited:false,vanish:!!d.vanish,poll,time:Date.now(),deleted:false,mentions,forwarded:!!d.forwarded,forwardedCount:0,linkPreview:null,effect,location,contact,sticker,file,clientMsgId,editHistory:[],expiresAt:conv.disappearing?Date.now()+conv.disappearing*1000:null};
+   const mentionEveryone=(conv.type==='group'||conv.type==='room'||conv.type==='channel')&&/@everyone\b/i.test(text);
+   const mentions=mentionEveryone?conv.members.filter(id=>id!==me.id)
+    :conv.members.filter(id=>id!==me.id&&users.get(id)?.username&&new RegExp('@'+users.get(id).username.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(text));
+   const m={id:uid(),convId:conv.id,senderId:me.id,text,photo:photos?null:photo,photos,viewOnce,spoiler:!!d.spoiler&&(!!photo||!!photos),voiceTranscript:voice?String(d.voiceTranscript||'').trim().slice(0,1000):'',viewedBy:[],voice,heart:!!d.heart,unsent:false,replyTo,edited:false,vanish:!!d.vanish,poll,time:Date.now(),deleted:false,mentions,mentionEveryone,forwarded:!!d.forwarded,forwardedCount:0,linkPreview:null,effect,location,contact,sticker,file,clientMsgId,editHistory:[],expiresAt:conv.disappearing?Date.now()+conv.disappearing*1000:null};
    const urlM=text.match(/https?:\/\/[^\s<>"']+/i);
    if(urlM&&!m.vanish){try{const u=new URL(urlM[0]);const host=u.hostname.toLowerCase();
     if(!/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.|::1|.*\.local)$/.test(host)){
@@ -504,7 +597,8 @@ const server=http.createServer((req,res)=>{
        pushToMembers(conv.id)})});
      rq.on('error',()=>{});rq.on('timeout',()=>rq.destroy())}}catch{}}
    msgs.push(m);if(msgs.length>2000)msgs.splice(0,msgs.length-2000);
-   for(const mid of mentions)notify(mid,'mention',me.id,me.name+' mentioned you: '+text,{convId:conv.id,msgId:m.id});
+   for(const mid of mentions)notify(mid,'mention',me.id,mentionEveryone?me.name+' mentioned everyone: '+text:me.name+' mentioned you: '+text,{convId:conv.id,msgId:m.id});
+   sendWebPush(conv,m,me);
    if(m.vanish)setTimeout(()=>{if(!m.deleted){m.deleted=true;pushToMembers(conv.id)}},3600e3);
    const r=reads.get(conv.id)||{};r[me.id]=Date.now();reads.set(conv.id,r);
    pushToMembers(conv.id);return json(200,{ok:true,state:state(me.id)})}
@@ -519,7 +613,9 @@ const server=http.createServer((req,res)=>{
    opt.votes.push(me.id);pushToMembers(msg.convId);return json(200,{ok:true,state:state(me.id)})}
   if(p==='/api/edit'){if(!msg)return json(404,{ok:false});if(msg.senderId!==me.id)return json(403,{ok:false,error:'not owner'});
    if(msg.vanish)return json(403,{ok:false,error:'Vanish message cannot be edited'});
-   const text=String(d.text||'').trim().slice(0,2000);if(!text)return json(400,{ok:false});
+   const text=String(d.text||'').trim().slice(0,2000);
+   const isCaption=!!(msg.photo||(msg.photos&&msg.photos.length));
+   if(!text&&!isCaption)return json(400,{ok:false,error:'Message cannot be empty'});
    if(text!==msg.text){msg.editHistory=msg.editHistory||[];msg.editHistory.push({text:msg.text,time:Date.now()});msg.editHistory=msg.editHistory.slice(-20)}msg.text=text;msg.edited=true;msg.editedAt=Date.now();pushToMembers(msg.convId);return json(200,{ok:true,state:state(me.id)})}
   if(p==='/api/delete'||p==='/api/unsend'){if(!msg)return json(404,{ok:false});if(msg.senderId!==me.id)return json(403,{ok:false});
    msg.unsent=true;msg.text='';msg.photo=null;msg.photos=null;msg.viewOnce=false;msg.voice=null;msg.heart=false;msg.poll=null;msg.location=null;msg.contact=null;msg.sticker=null;msg.effect=null;msg.file=null;reactions.delete(msg.id);
@@ -755,7 +851,8 @@ const server=http.createServer((req,res)=>{
  const file=url.pathname==='/'?'index.html':url.pathname.slice(1);
  const fp=path.join(__dirname,'public',file);
  if(!fp.startsWith(path.join(__dirname,'public'))||!fs.existsSync(fp)||fs.statSync(fp).isDirectory()){res.writeHead(404);return res.end('Not found')}
- res.writeHead(200,{'Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':'text/plain','Cache-Control':'no-store, no-cache, must-revalidate'});fs.createReadStream(fp).pipe(res);
+ const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.webmanifest':'application/manifest+json; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.css':'text/css; charset=utf-8'};
+ res.writeHead(200,{'Content-Type':TYPES[path.extname(file)]||'text/plain','Cache-Control':file==='sw.js'?'no-cache':'no-store, no-cache, must-revalidate','Service-Worker-Allowed':'/'});fs.createReadStream(fp).pipe(res);
 });
 setInterval(()=>{const now=Date.now();let changed=false;
  for(const m of msgs)if(!m.deleted&&m.expiresAt&&m.expiresAt<=now){m.deleted=true;changed=true;pushToMembers(m.convId)}

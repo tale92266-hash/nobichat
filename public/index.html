@@ -1,4 +1,12 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Nobi Chat</title>
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nobi Chat">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
 <style>
 :root{--bg:#000;--text:#f5f5f5;--surface:#262626;--surface2:#1c1c1e;--surface3:#141414;--muted:#a8a8a8;--muted2:#8e8e8e;--border:#262626;--border2:#363636;--join-bg:radial-gradient(600px 400px at 50% -10%,#3b1d5e,#000 65%);--bubble:#262626;--scheme:dark;--accent:#0095f6}
 html[data-theme=light]{--bg:#fff;--text:#111;--surface:#efefef;--surface2:#fff;--surface3:#f5f5f5;--muted:#555;--muted2:#777;--border:#dbdbdb;--border2:#dbdbdb;--join-bg:radial-gradient(600px 400px at 50% -10%,#f3e8ff,#fff 65%);--bubble:#efefef;--scheme:light}
@@ -290,7 +298,28 @@ html[data-bubble=pill] .bub{border-radius:26px;padding:11px 17px}
 .searchdates.on{display:flex}.searchdates input{flex:1;background:var(--surface);border:1px solid var(--border2);color:var(--text);border-radius:9px;padding:8px;font-size:13px;min-width:0}
 .react-sum{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.react-sum span{border:1px solid var(--border2);border-radius:99px;padding:6px 12px;font-size:15px}
 .react-sum span.mine{border-color:var(--accent);background:#0095f622}
-mark{background:#f7c948;color:#111;border-radius:3px;padding:0 1px}.qr-code{font-size:30px;font-weight:800;letter-spacing:6px;text-align:center;margin:10px 0}
+mark{background:#f7c948;color:#111;border-radius:3px;padding:0 1px}.unread-div{display:flex;align-items:center;gap:10px;margin:16px 2px 10px;color:var(--accent);font-size:11.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase}
+.unread-div:before,.unread-div:after{content:'';flex:1;height:1px;background:var(--accent);opacity:.55}
+.media-ph{display:flex;align-items:center;gap:10px;background:rgba(127,127,127,.18);border:1px dashed rgba(127,127,127,.5);border-radius:13px;padding:14px;color:inherit;font-size:13.5px;font-weight:700;cursor:pointer;min-width:200px;text-align:left}
+.media-ph small{display:block;font-weight:400;opacity:.75;font-size:12px;margin-top:2px}
+#scr-thread{position:relative}
+#wallBg{position:absolute;inset:0;z-index:0;pointer-events:none;background-size:cover}
+#scr-thread>*:not(#wallBg){position:relative;z-index:1}
+.mentionbar{display:none;gap:8px;padding:8px 14px 0;overflow-x:auto;scrollbar-width:none;flex:none}
+.mentionbar::-webkit-scrollbar{display:none}.mentionbar.on{display:flex}
+.mentionbar button{background:var(--surface);border:1px solid var(--border2);color:var(--text);border-radius:99px;padding:7px 14px;font-size:13px;font-weight:700;flex:none;cursor:pointer}
+.mentionbar button.everyone{background:var(--accent);color:#fff;border-color:var(--accent)}
+.kbd{background:var(--surface);border:1px solid var(--border2);border-bottom-width:2.5px;border-radius:6px;padding:1px 7px;font-size:12.5px;font-family:ui-monospace,monospace}
+.set-sec{padding:20px 2px 4px;font-weight:800;font-size:13px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted2)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.spinner{width:22px;height:22px;border-radius:50%;border:3px solid rgba(127,127,127,.35);border-top-color:var(--accent);animation:spin .7s linear infinite;display:inline-block;flex:none}
+.spinner.big{width:44px;height:44px;border-width:4px}
+@keyframes spin{to{transform:rotate(360deg)}}
+#loadOv{position:fixed;inset:0;z-index:120;display:none;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:var(--bg);color:var(--muted);font-size:14px}
+#loadOv.on{display:flex}
+.btn-spin{display:inline-block;width:16px;height:16px;border-radius:50%;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;animation:spin .7s linear infinite;vertical-align:-3px;margin-right:8px}
+.load-row{display:flex;align-items:center;justify-content:center;gap:11px;padding:26px;color:var(--muted);font-size:14px}
+.qr-code{font-size:30px;font-weight:800;letter-spacing:6px;text-align:center;margin:10px 0}
 </style></head><body><div id="app">
 <!-- AUTH -->
 <section class="screen on" id="scr-join"><div id="join" style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;width:100%">
@@ -316,7 +345,7 @@ mark{background:#f7c948;color:#111;border-radius:3px;padding:0 1px}.qr-code{font
 <div class="folders" id="folderRow">
 <button data-folder="all" class="on">All</button><button data-folder="unread">Unread</button><button data-folder="groups">Groups</button><button data-folder="fav">Favourites</button><button data-folder="archived">Archived</button></div>
 <div class="sec">Messages <span id="reqBtn">Requests</span></div>
-<div class="pull" id="pullHint">Pull to refresh</div><div class="scroll" id="chatList"><div class="skel"><div></div><div></div><div></div><div></div></div></div>
+<div class="pull" id="pullHint">Pull to refresh</div><div class="scroll" id="chatList"><div class="load-row"><span class="spinner"></span>Loading chats...</div><div class="skel"><div></div><div></div><div></div><div></div></div></div>
 <nav class="nav"><button class="on" data-nav="inbox"><span data-icon="chat"></span>Chats</button><button class="" data-nav="people"><span data-icon="users"></span>People</button><button class="" data-nav="calls"><span data-icon="phone"></span>Calls</button><button class="" data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
 </section>
 <!-- NOTIFICATIONS -->
@@ -340,7 +369,7 @@ mark{background:#f7c948;color:#111;border-radius:3px;padding:0 1px}.qr-code{font
 </section>
 <!-- PROFILE -->
 <section class="screen" id="scr-profile">
-<div class="hdr"><h2 id="profHdr">Profile</h2><button class="iconbtn" id="shareProfileBtn" aria-label="Share profile" title="Share profile" data-icon="share"></button></div>
+<div class="hdr"><h2 id="profHdr">Profile</h2><button class="iconbtn" id="shareProfileBtn" aria-label="Share profile" title="Share profile" data-icon="share"></button><button class="iconbtn" id="openSettingsBtn" aria-label="Settings" title="Settings" data-icon="gear"></button></div>
 <div class="scroll"><div class="prof">
 <div class="prof-head"><div class="avwrap"><div class="ring"><div class="av" id="profAv">S</div></div></div>
 <div class="prof-stats"><div id="statChats" style="cursor:pointer"><b id="stChats">0</b><span>Chats</span></div><div id="statPeople" style="cursor:pointer"><b id="stPeople">0</b><span>People</span></div><div id="statGroups" style="cursor:pointer"><b id="stGroups">0</b><span>Groups</span></div></div></div>
@@ -349,8 +378,17 @@ mark{background:#f7c948;color:#111;border-radius:3px;padding:0 1px}.qr-code{font
 <div class="prof-btns"><button class="pbtn" style="margin:0" id="editProfileBtn">Edit profile</button>
 <button class="pbtn" style="margin:0" id="shareNoteBtn">Share note</button></div>
 <div class="highlights" id="highlights"></div>
-<div class="sec" style="padding-left:2px">Settings</div>
+<div id="profPhotos"></div>
+<div class="set-row" id="profileSettingsRow" style="cursor:pointer;margin-top:10px"><span data-icon="gear"></span><div class="mid">Settings<small>Notifications, privacy, appearance, backup and more</small></div><span style="color:var(--muted2)" data-icon="chev"></span></div>
+</div></div>
+<nav class="nav"><button class="" data-nav="inbox"><span data-icon="chat"></span>Chats</button><button class="" data-nav="people"><span data-icon="users"></span>People</button><button class="" data-nav="calls"><span data-icon="phone"></span>Calls</button><button class="on" data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
+</section>
+<!-- SETTINGS -->
+<section class="screen" id="scr-settings">
+<div class="hdr"><button class="iconbtn" id="settingsBack" title="Back" aria-label="Back" data-icon="back"></button><h2>Settings</h2></div>
+<div class="scroll"><div class="prof" style="padding-top:6px">
 <div id="settingsBox"></div>
+<div style="text-align:center;color:var(--muted2);font-size:12.5px;padding:22px 0 6px">Nobi Chat · chatting only, no faltu</div>
 </div></div>
 <nav class="nav"><button class="" data-nav="inbox"><span data-icon="chat"></span>Chats</button><button class="" data-nav="people"><span data-icon="users"></span>People</button><button class="" data-nav="calls"><span data-icon="phone"></span>Calls</button><button class="on" data-nav="profile"><span data-icon="user"></span>Profile</button></nav>
 </section>
@@ -365,14 +403,14 @@ mark{background:#f7c948;color:#111;border-radius:3px;padding:0 1px}.qr-code{font
 <button class="iconbtn" id="videoBtn" title="Video call" aria-label="Video call" data-icon="video"></button></div>
 <div class="announcebar" id="announceBar"></div>
 <div class="pinbar" id="pinBar"><span data-icon="pin"></span><div id="pinTxt"></div><span style="color:var(--muted2)" id="pinCount"></span></div>
-<div class="queuebar" id="queueBar"></div><div id="msgs"></div>
+<div id="wallBg"></div><div class="queuebar" id="queueBar"></div><div id="msgs"></div>
 <div class="replybar" id="replyBar"><div id="replyTxt"></div><button class="iconbtn" id="replyCancel" data-icon="x"></button></div>
 <div class="emoji-panel" id="emojiPanel"></div>
 <div class="schedbar" id="schedBar"></div>
 <div class="recbar" id="recBar"><div class="recdot"></div><div style="flex:1"><div id="recTime">Recording 0:00</div><small id="recHint" style="color:var(--muted)">Slide up to lock · slide left to cancel</small></div>
 <button class="cbtn" id="recCancel" aria-label="Cancel recording" data-icon="trash"></button>
 <button class="cbtn" id="recSend" aria-label="Send voice note" style="color:var(--accent);font-size:15px;font-weight:700;width:auto">Send</button></div>
-<div class="quickrow" id="quickRow"></div>
+<div class="mentionbar" id="mentionBar"></div><div class="quickrow" id="quickRow"></div>
 <div class="composer"><div class="cbar">
 <button class="cbtn" id="attachBtn" title="Attach" aria-label="Attach" data-icon="plus"></button>
 <button class="cbtn" id="camBtn" title="Camera" aria-label="Camera" data-icon="camera"></button>
@@ -407,7 +445,7 @@ mark{background:#f7c948;color:#111;border-radius:3px;padding:0 1px}.qr-code{font
 <div class="story-body" id="storyBody"></div>
 <div class="story-foot" id="storyFoot"><input id="storyReply" placeholder="Reply to story..."><button id="storySend">Send</button></div></div>
 <div class="sheet-bg" id="sheetBg"><div class="sheet" id="sheetBox"></div></div>
-<div id="toast"></div>
+<div id="loadOv"><div class="spinner big"></div><div id="loadTxt">Loading Nobi Chat...</div></div><div id="toast"></div>
 <script>
 const $=id=>document.getElementById(id);
 const ICONS={
@@ -460,6 +498,8 @@ file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><pol
 download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
 upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
 shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+chev:'<polyline points="9 18 15 12 9 6"/>',
 hand:'<path d="M18 11V6.5a1.5 1.5 0 0 0-3 0V11m0-5.5v-2a1.5 1.5 0 0 0-3 0V11m0-7.5a1.5 1.5 0 0 0-3 0V12m6-1a1.5 1.5 0 0 1 3 0v3c0 4-2.5 7-7 7s-6-2-8-6l-1.2-2.8A1.6 1.6 0 0 1 6.5 11L8 13V6.5a1.5 1.5 0 0 1 3 0"/>'
 };
 const icon=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]||''}</svg>`;
@@ -471,7 +511,7 @@ function applyThemeMode(){const saved=localStorage.nobiThemeMode;
  if(btn)btn.innerHTML=icon(mode==='light'?'moon':'sun')+(mode==='light'?' Dark mode':' Light mode')}
 
 const THEMES={default:'',sunset:'linear-gradient(180deg,#2b1055,#7597de)',ocean:'linear-gradient(180deg,#0f2027,#2c5364)',forest:'linear-gradient(180deg,#0b2e1f,#1d5c3f)',royal:'linear-gradient(180deg,#1a0533,#4a148c)',rose:'linear-gradient(180deg,#33081f,#7b1e4f)',midnight:'linear-gradient(180deg,#000428,#004e92)',peach:'linear-gradient(180deg,#3a1c12,#8a4b2a)'};
-let lastSeenKey='';
+let lastSeenKey='';const unreadDividers={};const loadedMedia=new Set();
 let chatFolder='all';
 let S=null,sessionId=localStorage.nobiSession||sessionStorage.nobiSession||null,curConv=null,replyTo=null,vanish=false,es=null,lastMsgCount=0;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -498,6 +538,9 @@ function playEffect(kind){const layer=document.createElement('div');layer.classN
    d.style.left=(4+Math.random()*92)+'%';d.style.animationDelay=(Math.random()*.7)+'s';
    const sz=20+Math.random()*26;d.innerHTML='<svg width="'+sz+'" height="'+sz+'" viewBox="0 0 24 24">'+ICONS.heart+'</svg>';layer.appendChild(d)}}
  document.body.appendChild(layer);setTimeout(()=>layer.remove(),3400)}
+function showLoading(txt){const ov=$('loadOv');if(!ov)return;
+ const t=$('loadTxt');if(t)t.textContent=txt||'Loading...';ov.classList.add('on')}
+function hideLoading(){const ov=$('loadOv');if(ov)ov.classList.remove('on')}
 function toast(t,undoFn){if(window._sessExpAt&&Date.now()-window._sessExpAt<2500&&t!=='Session expired, login again')return;
  const el=$('toast');el.innerHTML='';el.append(document.createTextNode(t));
  if(undoFn){const b=document.createElement('button');b.textContent='Undo';
@@ -554,7 +597,7 @@ async function tryAutoRestore(){if(_restoring)return false;
   if(j.ok&&j.sessionId){sessionId=j.sessionId;localStorage.nobiSession=sessionId;
    localStorage.removeItem('nobiLoggedOut');
    if(j.recoveryKey){cred.recoveryKey=j.recoveryKey;cred.recoveryCode=j.recoveryCode;await saveCred(cred)}
-   show('scr-inbox');applyState(j.state);connectSSE();
+   curConv=null;hideLoading();show('scr-inbox');applyState(j.state);connectSSE();
    if(recreated){const snap=cred.profile||(()=>{try{return JSON.parse(localStorage.nobiProfileSnap||'null')}catch(e){return null}})();
     if(snap){await api('/api/profile',{name:snap.name||cred.name,bio:snap.bio||'',link:snap.link||'',avatar:snap.avatar||''});
      await api('/api/prefs',{accent:snap.accent||'',wallpaper:snap.wallpaper||'',fontSize:snap.fontSize||'default',bubbleStyle:snap.bubbleStyle||'rounded'});
@@ -603,10 +646,17 @@ async function flushOfflineQueue(){if(_flushingQueue||!sessionId||!navigator.onL
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));$(id).classList.add('on');
  if(id==='scr-profile'){const sc=$(id).querySelector('.scroll');if(sc)sc.scrollTop=0}}
 /* ---------- Sheets / note / story / chat lock (restored: ek render error poori app na roke) ---------- */
+let _sheetOpenedAt=0;
 function openSheet(html){const bg=$('sheetBg'),box=$('sheetBox');if(!bg||!box)return;
- box.innerHTML=html;bg.classList.add('on');box.scrollTop=0}
+ box.innerHTML=html;bg.classList.add('on');box.scrollTop=0;_sheetOpenedAt=Date.now()}
 function closeSheet(){const bg=$('sheetBg');if(bg)bg.classList.remove('on')}
-$('sheetBg').addEventListener('click',e=>{if(e.target===$('sheetBg'))closeSheet()});
+function sheetIsOpen(){const bg=$('sheetBg');return !!(bg&&bg.classList.contains('on'))}
+/* Backdrop close sirf asli pointerdown par, aur sheet khulne ke 650ms ke andar
+   kabhi nahi — long-press/right-click ke baad aane wala synthetic click
+   pehle sheet ko turant band kar deta tha. Background SSE refresh sheet
+   ko kabhi band nahi karta: sheet DOM rerender se alag hai. */
+$('sheetBg').addEventListener('pointerdown',e=>{
+ if(e.target===$('sheetBg')&&Date.now()-_sheetOpenedAt>650)closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSheet();closeStory()}});
 function shareNote(){if(!S)return;openSheet(`<h3>Share a note</h3>
  <input type="text" id="noteText" placeholder="What's on your mind?" maxlength="60" value="${esc(S.me.note||'')}">
@@ -777,7 +827,9 @@ function richText(m){let h=esc(m.text);const codes=[];
  h=h.replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<i>$2</i>');
  h=h.replace(/(^|\s)_([^_\n]+)_/g,'$1<i>$2</i>');
  h=h.replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" data-safe-link="$1" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">$1</a>');
- h=h.replace(/@([a-z0-9_.]{3,20})/gi,(full,un)=>{const u=S.users.find(x=>(x.username||'').toLowerCase()===un.toLowerCase());
+ h=h.replace(/@everyone\b/gi,'<span class="mention">@everyone</span>');
+ h=h.replace(/@([a-z0-9_.]{3,20})/gi,(full,un)=>{if(un.toLowerCase()==='everyone')return full;
+  const u=S.users.find(x=>(x.username||'').toLowerCase()===un.toLowerCase());
   return u?'<span class="mention">@'+esc(un)+'</span>':full});
  h=h.replace(/\n/g,'<br>');
  h=h.replace(/\u0001(\d+)\u0002/g,(f,i)=>codes[+i]);
@@ -887,7 +939,7 @@ function qrApproveSheet(prefill){
   const j=await api('/api/qr-approve',{code});
   if(j.ok){closeSheet();toast('Other device logged in')}else $('qrErr').textContent=j.error||'Approval failed'}}
 
-async function showContinue(){const btn=$('continueBtn');if(!btn)return;
+async function showContinue(){hideLoading();const btn=$('continueBtn');if(!btn)return;
  const cred=await loadCred();
  if(cred&&cred.username){btn.style.display='block';btn.textContent='Continue as @'+cred.username;
   btn.onclick=async()=>{btn.disabled=true;btn.textContent='Logging in...';
@@ -924,20 +976,22 @@ $('recoverBtn').onclick=()=>{openSheet(`<h3>Recover your account</h3>
    toast(j.recreated?'Account brought back with your recovery code':'Welcome back — account recovered')}
   catch(e){$('recErr').textContent='Network issue — try again';
    $('recGo').disabled=false;$('recGo').textContent='Recover account'}}};
-async function boot(){show('scr-join');
+async function boot(){curConv=null;replyTo=null;
+ try{localStorage.removeItem('nobiLastConv');sessionStorage.removeItem('nobiLastConv')}catch(e){}
+ showLoading('Loading Nobi Chat...');show('scr-join');
  const qrTok=new URLSearchParams(location.search).get('qr');
  if(qrTok){history.replaceState(null,'',location.pathname);window._qrTok=qrTok}
  if(!sessionId){if(hasSavedCred()&&!localStorage.nobiLoggedOut){if(await tryAutoRestore())return}
-  showContinue();return}
+  hideLoading();showContinue();return}
  for(let attempt=0;attempt<2;attempt++){try{const j=await api('/api/state');
-  if(j.ok){show('scr-inbox');connectSSE();
+  if(j.ok){curConv=null;hideLoading();show('scr-inbox');connectSSE();
    if(window._qrTok){const t=window._qrTok;window._qrTok=null;
     setTimeout(async()=>{const info=await api('/api/qr-info',{token:t});
      if(info.ok)qrApproveSheet(info.code);else toast(info.error||'QR code expired')},700)}
    return}
   return /* api() already handled invalid session: login screen + message */}
  catch(e){if(attempt===0)await new Promise(r=>setTimeout(r,2500))}}
- $('joinErr').textContent='Connection issue — tap Log in to try again'}
+ hideLoading();$('joinErr').textContent='Connection issue — tap Log in to try again'}
 let authMode='login';
 function setAuthMode(m){authMode=m;$('tabLogin').classList.toggle('on',m==='login');$('tabSignup').classList.toggle('on',m==='signup');
  $('authName').style.display=m==='signup'?'block':'none';
@@ -953,7 +1007,7 @@ $('authBtn').onclick=async()=>{if(authBusy)return;
  $('joinErr').textContent='';
  if(!username||!password){$('joinErr').textContent='Enter username and password';return}
  if(authMode==='signup'&&!$('authName').value.trim()){$('joinErr').textContent='Enter your name';return}
- authBusy=true;$('authBtn').disabled=true;$('authBtn').textContent='Please wait...';
+ authBusy=true;$('authBtn').disabled=true;$('authBtn').innerHTML='<span class="btn-spin"></span>'+(authMode==='signup'?'Creating account...':'Logging in...');showLoading(authMode==='signup'?'Creating your account...':'Logging in...');
  try{const r=await fetch(authMode==='signup'?'/api/signup':'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({name:$('authName').value.trim(),username,password,pin:window._loginPin||''})});
   const j=await r.json().catch(()=>({ok:false}));
@@ -974,11 +1028,11 @@ $('authBtn').onclick=async()=>{if(authBusy)return;
     recoveryCode:j.recoveryCode||(oldCred&&oldCred.username===username?oldCred.recoveryCode:'')||'',
     pin:window._loginPin||(oldCred&&oldCred.username===username?oldCred.pin:'')||'',
     profile:oldCred&&oldCred.username===username?oldCred.profile:undefined})}catch(e){}
-  show('scr-inbox');try{applyState(j.state)}catch(e){console.error(e)}connectSSE();
+  curConv=null;hideLoading();show('scr-inbox');try{applyState(j.state)}catch(e){console.error(e)}connectSSE();
   toast(authMode==='signup'?'Welcome to Nobi Chat — recovery code saved in Profile':'Welcome back');
   ensureRecoverySaved(password)}
  catch(e){$('joinErr').textContent='Network issue — server may be waking up, wait a few seconds and tap again'}
- finally{authBusy=false;$('authBtn').disabled=false;$('authBtn').textContent=authMode==='signup'?'Sign up':'Log in'}};
+ finally{authBusy=false;hideLoading();$('authBtn').disabled=false;$('authBtn').textContent=authMode==='signup'?'Sign up':'Log in'}};
 ['authName','authUser','authPass'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')$('authBtn').click()}));
 document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{curConv=null;show('scr-'+b.dataset.nav)});
 /* ---------- Inbox ---------- */
@@ -1194,18 +1248,29 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
   if(h.me||h.isNew)shareNote();
   else{openSheet(`<div style="text-align:center;padding:10px 0"><div class="avwrap" style="width:76px;height:76px"><div class="ring" style="width:76px;height:76px"><div class="av">${avInner(h.user)}</div></div></div><h3 style="margin:12px 0 4px">${esc(h.user.name)}</h3><p style="color:var(--muted)">"${esc(h.note)}"</p><button class="primary" style="max-width:none" id="hlMsg">Message</button></div>`);
   $('hlMsg').onclick=()=>{closeSheet();openDM(h.user.id)}}});
+ const pp=$('profPhotos');const myP=S.myPhotos||[];
+ pp.innerHTML=myP.length?'<div class="sec" style="padding-left:2px">Your photos</div><div class="photo-grid" style="margin:4px -20px 0">'
+  +myP.map(x=>`<img src="${x.photo}" data-prof-photo="${x.id}" alt="Your photo" loading="lazy">`).join('')+'</div>':'';
+ pp.querySelectorAll('[data-prof-photo]').forEach(img=>img.onclick=()=>openSheet(`<img src="${img.src}" style="width:100%;border-radius:14px" alt="Your photo">`));
  const priv=S.me.privacy||{online:true,seen:true};
  const notifOn=('Notification'in window)&&Notification.permission==='granted'&&localStorage.nobiNotif==='1';
  const mode=document.documentElement.dataset.theme;
  $('settingsBox').innerHTML=`
+ <div class="set-sec">Appearance</div>
  <div class="set-row"><span>${icon(mode==='light'?'moon':'sun')}</span><div class="mid">Appearance<small>${mode==='light'?'Light':'Dark'} mode</small></div><button class="switch ${mode==='dark'?'on':''}" id="setTheme" aria-label="Toggle dark mode"></button></div>
+ <div class="set-sec">Notifications</div>
  <div class="set-row"><span>${icon('bell')}</span><div class="mid">Notifications<small>Browser alerts for new messages</small></div><button class="switch ${notifOn?'on':''}" id="setNotif" aria-label="Toggle notifications"></button></div>
+ <div class="set-row"><span>${icon('bell')}</span><div class="mid">Push notifications<small id="pushSub">${S.me.pushDevices?('On for '+S.me.pushDevices+' device'+(S.me.pushDevices===1?'':'s')+' — alerts even when the app is closed'):'Alerts even when the app is closed'}</small></div><button class="switch" id="setPush" aria-label="Toggle push notifications"></button></div>
+ <div class="set-sec">Privacy</div>
  <div class="set-row"><span>${icon('eyeoff')}</span><div class="mid">Show online status<small>Others see when you are active</small></div><button class="switch ${priv.online!==false?'on':''}" id="setOnline" aria-label="Toggle online status"></button></div>
  <div class="set-row"><span>${icon('check')}</span><div class="mid">Seen receipts<small>Let others know you read their messages</small></div><button class="switch ${priv.seen!==false?'on':''}" id="setSeen" aria-label="Toggle seen receipts"></button></div>
  <div class="set-row" id="accentRow" style="cursor:pointer"><span>${icon('palette')}</span><div class="mid">Accent colour<small>Live preview across the app</small></div><span style="width:22px;height:22px;border-radius:50%;background:var(--accent);display:inline-block"></span></div>
+ <div class="set-row"><span>${icon('image')}</span><div class="mid">Auto-download media<small>Photos and voice notes load by themselves</small></div><button class="switch ${S.me.mediaAutoDownload!==false?'on':''}" id="setMediaAuto" aria-label="Toggle auto-download media"></button></div>
+ <div class="set-row" id="wallBlurRow" style="cursor:pointer"><span>${icon('palette')}</span><div class="mid">Wallpaper blur<small>${S.me.wallpaperBlur?('Blur '+S.me.wallpaperBlur+'px on chat wallpaper'):'Off — soft blur behind chats'}</small></div></div>
  <div class="set-row" id="wallpaperRow" style="cursor:pointer"><span>${icon('image')}</span><div class="mid">Default wallpaper<small>For chats without a theme</small></div><span style="color:var(--muted2)">${esc(S.me.wallpaper||'Default')}</span></div>
  <div class="set-row"><span>${icon('chat')}</span><div class="mid">Language<small>English</small></div></div>
  <div class="set-row"><span>${icon('lock')}</span><div class="mid">Who can DM me<small>${priv.dm==='nobody'?'Nobody new':'Everyone'}</small></div><button class="switch ${priv.dm!=='nobody'?'on':''}" id="setDm" aria-label="Toggle who can DM"></button></div>
+ <div class="set-sec">People</div>
  <div class="set-row" id="closeFriendsRow" style="cursor:pointer"><span>${icon('users')}</span><div class="mid">Close friends<small>${(S.closeFriends||[]).length} people · green-ring stories</small></div></div>
  <div class="set-row" id="visitorsRow" style="cursor:pointer"><span>${icon('eyeoff')}</span><div class="mid">Profile visitors<small>${(S.profileVisitors||[]).length} recent</small></div></div>
  <div class="set-row" id="reminderRow" style="cursor:pointer"><span>${icon('clock')}</span><div class="mid">Set a reminder<small>Remind yourself later</small></div></div>
@@ -1214,6 +1279,9 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
  <div class="set-row" id="swipeRow" style="cursor:pointer"><span>${icon('back')}</span><div class="mid">Swipe actions<small>Chat list swipe: ${swipeActs().join(' · ')}</small></div></div>
  <div class="set-row" id="soundRow" style="cursor:pointer"><span>${icon('bell')}</span><div class="mid">Notification sound<small>${(localStorage.nobiNotifSound||'pop').replace(/^./,x=>x.toUpperCase())}</small></div></div>
  <div class="set-row" id="appLockRow" style="cursor:pointer"><span>${icon('lock')}</span><div class="mid">App lock PIN<small>${localStorage.nobiAppLock?'On — PIN needed to open the app':'Off — lock the whole app with a PIN'}</small></div></div>
+ <div class="set-sec">Account and backup</div>
+ <div class="set-row" id="installRow" style="cursor:pointer"><span>${icon('download')}</span><div class="mid">Install Nobi Chat<small id="installSub">Add to home screen — works offline for the app shell</small></div></div>
+ <div class="set-row" id="shortcutsRow" style="cursor:pointer"><span>${icon('edit')}</span><div class="mid">Keyboard shortcuts<small>Desktop shortcuts list</small></div></div>
  <div class="set-row" id="recoveryRow" style="cursor:pointer"><span>${icon('shield')}</span><div class="mid">Recovery code<small>${S.me.hasRecovery?'Saved — tap to view or copy your code':'Tap to create your recovery code'}</small></div></div>
  <div class="set-row" id="blockedRow" style="cursor:pointer"><span>${icon('ban')}</span><div class="mid">Blocked<small>${(S.me.blocked||[]).length} blocked</small></div><span style="color:var(--muted2)">${icon('back')}</span></div>
  <div class="set-row" id="starredRow" style="cursor:pointer"><span>${icon('star')}</span><div class="mid">Starred messages<small>${(S.starred||[]).length} starred</small></div></div>
@@ -1237,6 +1305,24 @@ function renderProfile(){if(!S)return;if(S.me.accent)document.documentElement.st
    if(perm==='granted'){localStorage.nobiNotif='1';toast('Notifications on');new Notification('Nobi Chat',{body:'Notifications are on'})}
    else toast('Notification permission denied')}
   renderProfile()};
+ $('setMediaAuto').onclick=async()=>{const on=S.me.mediaAutoDownload===false;
+  const j=await api('/api/prefs',{mediaAutoDownload:on});
+  if(j.ok)toast(on?'Media will download automatically':'Media will load only when you tap it')};
+ $('wallBlurRow').onclick=()=>{const cur=+S.me.wallpaperBlur||0;
+  openSheet('<h3>Wallpaper blur</h3><p style="color:var(--muted);font-size:13.5px;line-height:1.55">Softens the chat wallpaper behind messages. Each chat can also have its own blur from chat details.</p>'
+  +'<input type="range" id="blurRange" min="0" max="20" step="1" value="'+cur+'">'
+  +'<div style="text-align:center;font-weight:800;margin:6px 0 12px" id="blurVal">'+(cur?cur+'px':'Off')+'</div>'
+  +'<button class="primary" style="max-width:none" id="blurSave">Save blur</button>');
+  $('blurRange').oninput=()=>{const v=+$('blurRange').value;
+   $('blurVal').textContent=v?v+'px':'Off';applyWallpaperBlur(v)};
+  $('blurSave').onclick=async()=>{const v=+$('blurRange').value;
+   const j=await api('/api/prefs',{wallpaperBlur:v});closeSheet();
+   if(j.ok){toast(v?'Wallpaper blur '+v+'px':'Wallpaper blur off');renderProfile()}
+   else toast(j.error||'Failed')}};
+ $('installRow').onclick=installApp;
+ $('shortcutsRow').onclick=shortcutsSheet;
+ refreshPushToggle();
+ $('setPush').onclick=togglePush;
  $('setOnline').onclick=async()=>{await api('/api/privacy',{online:priv.online===false});toast('Privacy updated')};
  $('setSeen').onclick=async()=>{await api('/api/privacy',{seen:priv.seen===false});toast('Privacy updated')};
  $('blockedRow').onclick=showBlocked;
@@ -1516,7 +1602,15 @@ async function openDM(userId){const j=await api('/api/dm',{userId});if(j.ok)open
 /* ---------- Thread ---------- */
 function curConvObj(){return S?.convs.find(c=>c.id===curConv)}
 function openConv(id){if(isChatLocked(id)&&!unlockedChats.has(id)){pinPrompt(id,()=>{unlockedChats.add(id);openConv(id)});return}
- curConv=id;replyTo=null;vanish=false;lastSeenKey='';updateReplyBar();show('scr-thread');renderThread(true);setTimeout(()=>$('msgInput').focus(),350)}
+ curConv=id;replyTo=null;vanish=false;lastSeenKey='';updateReplyBar();
+ const cc=curConvObj();
+ if(cc&&cc.unread>0&&cc.readAt)unreadDividers[id]=cc.readAt;
+ show('scr-thread');
+ $('msgs').innerHTML='<div class="load-row"><span class="spinner"></span>Loading chat...</div>';
+ requestAnimationFrame(()=>{renderThread(true);
+  const d=document.getElementById('unreadDivider');
+  if(d)setTimeout(()=>d.scrollIntoView({block:'center'}),60)});
+ setTimeout(()=>$('msgInput').focus(),350)}
 $('backBtn').onclick=()=>{if(curConv)unlockedChats.delete(curConv);curConv=null;show('scr-inbox');renderInbox()};
 function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();if(!c)return;
  const other=c.type==='dm'?userById(c.members.find(id=>id!==S.me.id)):null;
@@ -1538,7 +1632,10 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
   :c.type==='group'?c.members.length+' members'
   :c.type==='room'?S.users.length+' people here'
   :c.type==='saved'?'Only you can see this':other?lastSeenText(other):'';
- $('msgs').style.background=THEMES[c.personalTheme||'']||THEMES[c.wallpaper||'']||THEMES[c.theme!=='default'?c.theme:(S.me.wallpaper||'default')]||'';
+ const wallBg=$('wallBg');
+ if(wallBg)wallBg.style.background=THEMES[c.personalTheme||'']||THEMES[c.wallpaper||'']||THEMES[c.theme!=='default'?c.theme:(S.me.wallpaper||'default')]||'';
+ $('msgs').style.background='';
+ applyWallpaperBlur(c.wallpaperBlur||S.me.wallpaperBlur||0);
  renderPinBar(c);renderSchedBar();
  const ab=$('announceBar');
  if(c.announcement){ab.className='announcebar on';
@@ -1547,8 +1644,12 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
  const msgs=S.messages.filter(m=>m.convId===curConv);
  const box=$('msgs');const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<220;
  let html='',lastDay='';
+ const divAt=unreadDividers[curConv]||0;let divDone=false;
  msgs.forEach((m,i)=>{const day=new Date(m.time).toDateString();
-  if(day!==lastDay){lastDay=day;html+=`<div class="date">${new Date(m.time).toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})}</div>`}
+  if(day!==lastDay){lastDay=day;html+=`<div class="date" data-day="${day}">${new Date(m.time).toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})}</div>`}
+  if(divAt&&!divDone&&m.senderId!==S.me.id&&m.time>divAt){divDone=true;
+   const n=msgs.filter(x=>x.senderId!==S.me.id&&x.time>divAt).length;
+   html+=`<div class="unread-div" id="unreadDivider">${n} unread message${n===1?'':'s'}</div>`}
   const me=m.senderId===S.me.id;const prev=msgs[i-1];
   if(c.type!=='dm'&&!me&&(!prev||prev.senderId!==m.senderId))html+=`<div class="sname">${esc(m.senderName)}</div>`;
   const reacts=Object.entries(m.reactions||{});
@@ -1570,12 +1671,14 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
    if(m.viewOnce&&!me)inner+=m.viewOnceOpened
      ?`<span class="vo-btn" style="cursor:default"><span class="vo-ic">${icon('eyeoff')}</span><span>Opened<small>View once photo</small></span></span>`
      :`<button class="vo-btn" data-viewonce="${m.id}"><span class="vo-ic">${icon('eyeoff')}</span><span>View once photo<small>Tap to open — one time only</small></span></button>`;
+   else if(m.photos&&m.photos.length&&S.me.mediaAutoDownload===false&&!me&&!loadedMedia.has(m.id))inner+=`<button class="media-ph" data-load-media="${m.id}">${icon('image')}<span>${m.photos.length} photos<small>Tap to download</small></span></button>`;
    else if(m.photos&&m.photos.length)inner+=(m.spoiler?`<span class="spoiler-wrap" data-spoiler="${m.id}"><span class="spoiler-tag">Spoiler — tap to reveal</span>`:'')+`<span class="album n${Math.min(m.photos.length,4)}">${m.photos.map(p=>`<img src="${p}" alt="Photo">`).join('')}</span>`+(m.spoiler?'</span>':'')
      +(m.viewOnce?`<div class="edited" style="margin-top:5px">${m.viewOnceOpenedBy&&m.viewOnceOpenedBy.length?'Opened by '+esc(m.viewOnceOpenedBy.join(', ')):'View once album · not opened yet'}</div>`:'');
+   else if(m.photo&&S.me.mediaAutoDownload===false&&!me&&!loadedMedia.has(m.id))inner+=`<button class="media-ph" data-load-media="${m.id}">${icon('image')}<span>Photo<small>Tap to download</small></span></button>`;
    else if(m.photo)inner+=(m.spoiler?`<span class="spoiler-wrap" data-spoiler="${m.id}"><span class="spoiler-tag">Spoiler — tap to reveal</span><img src="${m.photo}" alt="Photo"></span>`:`<img src="${m.photo}" alt="Photo">`)+(m.viewOnce?`<div class="edited" style="margin-top:5px">${me?(m.viewOnceOpenedBy&&m.viewOnceOpenedBy.length?'Opened by '+esc(m.viewOnceOpenedBy.join(', ')):'View once photo · not opened yet'):'View once photo'}</div>`:'');
    if(m.voice){const bars=Array.from({length:26},(_,i)=>{const h=6+Math.round(20*Math.abs(Math.sin(i*1.7+m.id.charCodeAt(i%m.id.length))));return `<i style="height:${h}px"></i>`}).join('');
     const vs=localStorage.nobiVoiceSpeed||'1';
-    inner+=`<div class="wave" aria-hidden="true">${bars}</div><audio controls preload="metadata" src="${m.voice}"></audio><div class="speedrow">${[['0.7','Deep'],['1','1x'],['1.5','1.5x'],['2','2x']].map(([v,l])=>`<button data-speed="${v}" class="${vs===v?'on':''}">${l}</button>`).join('')}<button data-transcribe="${m.id}">Transcribe</button></div><div class="voice-tr" id="tr-${m.id}" style="display:${m.voiceTranscript?'block':'none'}">${m.voiceTranscript?esc(m.voiceTranscript):''}</div>`}
+    inner+=`<div class="wave" aria-hidden="true">${bars}</div><audio controls preload="${S.me.mediaAutoDownload===false&&!me?'none':'metadata'}" src="${m.voice}"></audio><div class="speedrow">${[['0.7','Deep'],['1','1x'],['1.5','1.5x'],['2','2x']].map(([v,l])=>`<button data-speed="${v}" class="${vs===v?'on':''}">${l}</button>`).join('')}<button data-transcribe="${m.id}">Transcribe</button></div><div class="voice-tr" id="tr-${m.id}" style="display:${m.voiceTranscript?'block':'none'}">${m.voiceTranscript?esc(m.voiceTranscript):''}</div>`}
    if(m.text){const eo=emojiOnly(m.text);inner+=eo?`<span class="e${eo}">${esc(m.text.trim())}</span>`:richText(m)}
    if(m.linkPreview)inner+=`<a class="link-card" href="${esc(m.linkPreview.url)}" data-safe-link="${esc(m.linkPreview.url)}" target="_blank" rel="noopener"><b>${esc(m.linkPreview.title)}</b><small>${esc(m.linkPreview.host)}</small></a>`;
    }
@@ -1596,6 +1699,8 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
  lastMsgCount=msgs.length;
  // poll vote
  box.querySelectorAll('[data-poll]').forEach(b=>b.onclick=()=>api('/api/poll-vote',{msgId:b.dataset.poll,option:+b.dataset.opt}));
+ box.querySelectorAll('[data-load-media]').forEach(b=>b.onclick=e=>{e.stopPropagation();
+  loadedMedia.add(b.dataset.loadMedia);renderThread(false)});
  box.querySelectorAll('[data-spoiler]').forEach(el=>el.onclick=e=>{e.stopPropagation();el.classList.toggle('revealed')});
  box.querySelectorAll('[data-viewonce]').forEach(b=>b.onclick=async e=>{e.stopPropagation();
   const j=await api('/api/view-once',{msgId:b.dataset.viewonce});
@@ -1657,7 +1762,16 @@ function renderThread(scrollBottom){if(!S||!curConv)return;const c=curConvObj();
    badge.addEventListener('click',showReacts);longPress(badge,showReacts)}
  });
  box.querySelectorAll('audio').forEach(a=>{const vs=+(localStorage.nobiVoiceSpeed||1);
-  a.playbackRate=vs;a.preservesPitch=vs>=1});
+  a.playbackRate=vs;a.preservesPitch=vs>=1;
+  a.title='Press and hold for 2x speed';
+  const holdOn=e=>{if(a.paused)return;a._holdSpeed=a.playbackRate;a.playbackRate=2;a.preservesPitch=true;
+   const row=a.closest('.bub')?.querySelector('.speedrow');
+   if(row&&!row.querySelector('.hold-tag')){const t=document.createElement('span');
+    t.className='hold-tag';t.textContent='2x';t.style.cssText='font-weight:800;color:var(--accent);font-size:12px';row.appendChild(t)}};
+  const holdOff=()=>{if(a._holdSpeed){a.playbackRate=a._holdSpeed;a._holdSpeed=null}
+   const tag=a.closest('.bub')?.querySelector('.hold-tag');if(tag)tag.remove()};
+  a.addEventListener('pointerdown',holdOn);a.addEventListener('pointerup',holdOff);
+  a.addEventListener('pointerleave',holdOff);a.addEventListener('pointercancel',holdOff)});
  renderQuickReplies(c,msgs);
  if(document.getElementById('scr-thread').classList.contains('on')){
   const lastM=msgs[msgs.length-1];const key=curConv+':'+(lastM?lastM.id:'');
@@ -1748,8 +1862,9 @@ function msgActions(m){const me=m.senderId===S.me.id;
  <button class="act" id="actPin">${icon('pin')}${pinned?'Unpin':'Pin'} message</button>
  <button class="act" id="actRemind">${icon('clock')}Remind me about this</button>
  ${me?'':`<button class="act red" id="actReport">${icon('shield')}Report</button>`}
- ${m.text?`<button class="act" id="actCopy">${icon('copy')}Copy</button>`:''}
- ${me&&m.text&&!m.vanish?`<button class="act" id="actEdit">${icon('edit')}Edit</button>`:''}
+ ${m.text?`<button class="act" id="actCopy">${icon('copy')}Copy</button>
+ <button class="act" id="actCopyTime">${icon('clock')}Copy with time</button>`:''}
+ ${me&&(m.photo||(m.photos&&m.photos.length))&&!m.vanish?`<button class="act" id="actEdit">${icon('edit')}${m.text?'Edit caption':'Add caption'}</button>`:me&&m.text&&!m.vanish?`<button class="act" id="actEdit">${icon('edit')}Edit</button>`:''}
  ${m.edited&&m.editHistory&&m.editHistory.length?`<button class="act" id="actHistory">${icon('clock')}Edit history</button>`:''}
  ${me?`<button class="act red" id="actDelete">${icon('reply')}Unsend for everyone</button>`:''}`);
  document.querySelectorAll('[data-react]').forEach(b=>b.onclick=async()=>{closeSheet();await api('/api/react',{msgId:m.id,emoji:b.dataset.react})});
@@ -1778,8 +1893,13 @@ function msgActions(m){const me=m.senderId===S.me.id;
   $('remindGo').onclick=()=>{const v=$('remindAt').value;if(!v){toast('Pick a date and time');return}setRem(new Date(v).getTime())}};
  const arp=$('actReport');if(arp)arp.onclick=()=>reportSheet(m.senderId,m.id);
  $('actReply').onclick=()=>{replyTo=m;closeSheet();updateReplyBar();$('msgInput').focus()};
- const cp=$('actCopy');if(cp)cp.onclick=()=>{navigator.clipboard?.writeText(m.text);closeSheet();toast('Copied')};
- const ed=$('actEdit');if(ed)ed.onclick=()=>{openSheet(`<h3>Edit message</h3><input type="text" id="editInput" value="${esc(m.text)}">
+ const cp=$('actCopy');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(m.text);toast('Copied')}catch(e){toast(m.text)}closeSheet()};
+ const cpt=$('actCopyTime');if(cpt)cpt.onclick=async()=>{
+  const when=new Date(m.time).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+  const txt='['+when+'] '+m.senderName+': '+m.text;
+  try{await navigator.clipboard.writeText(txt);toast('Copied with time')}catch(e){toast(txt)}closeSheet()};
+ const ed=$('actEdit');if(ed)ed.onclick=()=>{  const isCap=!!(m.photo||(m.photos&&m.photos.length));
+  openSheet(`<h3>${isCap?(m.text?'Edit caption':'Add caption'):'Edit message'}</h3><input type="text" id="editInput" placeholder="${isCap?'Write a caption':'Message'}" value="${esc(m.text)}">
   <button class="primary" style="max-width:none" id="editSave">Save</button>`);
   $('editInput').focus();$('editSave').onclick=async()=>{const j=await api('/api/edit',{msgId:m.id,text:$('editInput').value});
    if(j.ok)closeSheet();else toast(j.error||'Edit failed')}};
@@ -1804,16 +1924,31 @@ function autoGrow(){const qr=$('quickRow');if(qr&&msgInput.value.trim())qr.class
  $('sendBtn').style.display=has?'block':'none';
  ['micBtn','galBtn','heartBtn','doodleBtn'].forEach(id=>$(id).style.display=has?'none':'grid');$('emojiBtn').style.display='grid'}
 let typingTimer=null;
-msgInput.addEventListener('input',()=>{autoGrow();if(!curConv)return;
+function renderMentionBar(){const bar=$('mentionBar');if(!bar||!S||!curConv){if(bar)bar.classList.remove('on');return}
+ const c=curConvObj();const match=msgInput.value.match(/@([a-z0-9_.]*)$/i);
+ if(!c||!match||(c.type!=='group'&&c.type!=='room'&&c.type!=='channel')){bar.classList.remove('on');bar.innerHTML='';return}
+ const q=match[1].toLowerCase();
+ const people=c.members.map(id=>userById(id)).filter(u=>u&&u.id!==S.me.id&&u.username&&u.username.toLowerCase().startsWith(q)).slice(0,8);
+ const showEveryone='everyone'.startsWith(q);
+ if(!people.length&&!showEveryone){bar.classList.remove('on');bar.innerHTML='';return}
+ bar.innerHTML=(showEveryone?'<button class="everyone" data-mention="everyone">@everyone · notify all</button>':'')
+  +people.map(u=>`<button data-mention="${esc(u.username)}">@${esc(u.username)}</button>`).join('');
+ bar.classList.add('on');
+ bar.querySelectorAll('[data-mention]').forEach(b=>b.onclick=()=>{
+  msgInput.value=msgInput.value.replace(/@([a-z0-9_.]*)$/i,'@'+b.dataset.mention+' ');
+  bar.classList.remove('on');autoGrow();msgInput.focus()})}
+msgInput.addEventListener('input',()=>{autoGrow();renderMentionBar();if(!curConv)return;
  api('/api/typing',{convId:curConv,on:true});clearTimeout(typingTimer);
  typingTimer=setTimeout(()=>api('/api/typing',{convId:curConv,on:false}),1500)});
 msgInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText()}});
 async function sendText(){const text=msgInput.value.trim();if(!text||!curConv)return;$('emojiPanel').classList.remove('on');
+ const sendBtn=$('sendBtn');sendBtn.disabled=true;sendBtn.innerHTML='<span class="btn-spin" style="border-color:rgba(127,127,127,.4);border-top-color:var(--accent);margin:0"></span>';
  msgInput.value='';autoGrow();const rt=replyTo;replyTo=null;updateReplyBar();
  const box=$('msgs');const temp=document.createElement('div');temp.className='mrow me';
  temp.innerHTML=`<div class="bub" style="opacity:.65">${esc(text)}</div>`;box.appendChild(temp);box.scrollTop=box.scrollHeight;
  const fx=pendingEffect;pendingEffect=null;if(fx)playEffect(fx);
  const j=await queueSend({convId:curConv,text,replyToId:rt?rt.id:null,vanish,effect:fx});if(!j.ok&&!j.queued)toast(j.error||'Send failed');
+ sendBtn.disabled=false;sendBtn.textContent='Send';
  api('/api/typing',{convId:curConv,on:false});renderThread(true)}
 $('sendBtn').onclick=sendText;
 $('heartBtn').onclick=async()=>{$('emojiPanel').classList.remove('on');if(curConv){await api('/api/send',{convId:curConv,heart:true,vanish});renderThread(true)}};
@@ -1964,10 +2099,20 @@ $('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
    const j=await api('/api/theme',{convId:curConv,theme:el.dataset.theme});
    if(j.ok){closeSheet();toast('Theme changed for everyone')}else toast(j.error||'Theme failed')})};
  $('wallBtn').onclick=()=>{const names={default:'Default',sunset:'Sunset',ocean:'Ocean',forest:'Forest',royal:'Royal',rose:'Rose',midnight:'Midnight',peach:'Peach'};
+  const curBlur=+c.wallpaperBlur||0;
   openSheet('<h3>Theme for this person/chat</h3><p style="color:var(--muted);font-size:13px;margin:-6px 0 12px">Only you will see this theme in this chat. Other chats stay unchanged.</p><div class="theme-grid">'
-  +Object.keys(THEMES).map(t=>`<div class="theme-opt ${(c.personalTheme||c.wallpaper||'default')===t?'on':''}" data-wall2="${t}" style="background:${THEMES[t]||'var(--surface)'}">${names[t]}</div>`).join('')+'</div>');
+  +Object.keys(THEMES).map(t=>`<div class="theme-opt ${(c.personalTheme||c.wallpaper||'default')===t?'on':''}" data-wall2="${t}" style="background:${THEMES[t]||'var(--surface)'}">${names[t]}</div>`).join('')+'</div>'
+  +'<div class="sec" style="padding-left:2px">Wallpaper blur (this chat)</div>'
+  +'<input type="range" id="chatBlurRange" min="0" max="20" step="1" value="'+curBlur+'">'
+  +'<div style="text-align:center;font-weight:800;margin:6px 0 12px" id="chatBlurVal">'+(curBlur?curBlur+'px':'Off')+'</div>'
+  +'<button class="primary" style="max-width:none" id="chatBlurSave">Save blur for this chat</button>');
   document.querySelectorAll('[data-wall2]').forEach(el=>el.onclick=async()=>{
-   await api('/api/conv-pref',{convId:curConv,personalTheme:el.dataset.wall2});closeSheet();toast('Theme set for this chat only')})};
+   await api('/api/conv-pref',{convId:curConv,personalTheme:el.dataset.wall2});closeSheet();toast('Theme set for this chat only')});
+  $('chatBlurRange').oninput=()=>{const v=+$('chatBlurRange').value;
+   $('chatBlurVal').textContent=v?v+'px':'Off';applyWallpaperBlur(v)};
+  $('chatBlurSave').onclick=async()=>{const v=+$('chatBlurRange').value;
+   const j=await api('/api/conv-pref',{convId:curConv,wallpaperBlur:v});closeSheet();
+   toast(j.ok?(v?'Chat wallpaper blur '+v+'px':'Chat wallpaper blur off'):(j.error||'Failed'))}};
  $('mediaBtn').onclick=()=>{const media=S.messages.filter(m=>m.convId===curConv&&m.photo&&!m.unsent);
   const links=S.messages.filter(m=>m.convId===curConv&&m.linkPreview&&!m.unsent);
   openSheet('<h3>Media, links and docs</h3>'
@@ -1985,7 +2130,25 @@ $('thWho').onclick=()=>{const c=curConvObj();if(!c)return;
    closeSheet();await api('/api/send',{convId:curConv,poll:{question:q,options:opts,anonymous:pollAnon}});renderThread(true)}};
 };
 $('threadSearchBtn').onclick=()=>{if(!curConv)return;
- openSheet(`<h3>Search in chat</h3><input type="text" id="tSearch" placeholder="Search messages" autocomplete="off"><div id="tResults"></div>`);
+ openSheet(`<h3>Search in chat</h3><input type="text" id="tSearch" placeholder="Search messages" autocomplete="off">
+ <div class="sec" style="padding-left:2px">Jump to date</div>
+ <div style="display:flex;gap:8px;align-items:center"><input type="date" id="tDate" style="flex:1;background:var(--surface);border:1px solid var(--border2);color:var(--text);border-radius:11px;padding:12px;font-size:15px;min-width:0">
+ <button class="primary" style="width:auto;margin:0;padding:12px 20px" id="tDateGo">Jump</button></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">${[['Today',0],['Yesterday',1],['Last week',7],['Last month',30]].map(([l,d])=>`<button class="pbtn" style="width:auto;margin:0;padding:8px 15px" data-jump-days="${d}">${l}</button>`).join('')}</div>
+ <div id="tResults"></div>`);
+ const jumpTo=target=>{const list=S.messages.filter(x=>x.convId===curConv);
+  if(!list.length){toast('No messages in this chat yet');return}
+  const hit=list.find(x=>x.time>=target)||list[list.length-1];
+  closeSheet();
+  const t=document.querySelector(`[data-msg="${hit.id}"]`);
+  if(t){t.scrollIntoView({behavior:'smooth',block:'center'});t.classList.add('flash');
+   setTimeout(()=>t.classList.remove('flash'),1800);
+   toast('Jumped to '+new Date(hit.time).toLocaleDateString([],{day:'numeric',month:'short',year:'numeric'}))}
+  else toast('That date is further up than loaded messages')};
+ $('tDateGo').onclick=()=>{const v=$('tDate').value;
+  if(!v){toast('Pick a date first');return}jumpTo(new Date(v+'T00:00:00').getTime())};
+ document.querySelectorAll('[data-jump-days]').forEach(b=>b.onclick=()=>{
+  const d=new Date();d.setHours(0,0,0,0);jumpTo(d.getTime()- +b.dataset.jumpDays*864e5)});
  const draw=()=>{const q=$('tSearch').value.trim().toLowerCase();const box=$('tResults');
   if(!q){box.innerHTML='';return}
   const hits=S.messages.filter(m=>m.convId===curConv&&!m.unsent&&m.text&&m.text.toLowerCase().includes(q)).slice(-50).reverse();
@@ -2394,5 +2557,105 @@ $('callCamBtn').onclick=async()=>{if(!call)return;
 
 $('threadExportBtn').onclick=()=>{if(curConv)exportChats(curConv)};
 if(localStorage.nobiAppLock){show('scr-join');appLockSheet(()=>boot())}else boot();
+
+/* ---------- Settings screen nav ---------- */
+function openSettings(){show('scr-settings');const sc=$('scr-settings').querySelector('.scroll');if(sc)sc.scrollTop=0;renderProfile()}
+$('openSettingsBtn').onclick=openSettings;
+$('profileSettingsRow').onclick=openSettings;
+$('settingsBack').onclick=()=>show('scr-profile');
+/* ---------- Wallpaper blur ---------- */
+function applyWallpaperBlur(px){const bg=$('wallBg');if(!bg)return;
+ const v=Math.max(0,Math.min(24,+px||0));
+ bg.style.filter=v?'blur('+v+'px)':'';
+ bg.style.transform=v?'scale(1.08)':''}
+/* ---------- PWA install + service worker ---------- */
+let _installPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();_installPrompt=e;
+ const sub=$('installSub');if(sub)sub.textContent='Tap to install Nobi Chat on this device'});
+window.addEventListener('appinstalled',()=>{_installPrompt=null;toast('Nobi Chat installed')});
+async function installApp(){
+ if(window.matchMedia&&matchMedia('(display-mode: standalone)').matches){toast('Nobi Chat is already installed on this device');return}
+ if(_installPrompt){_installPrompt.prompt();
+  const choice=await _installPrompt.userChoice.catch(()=>null);
+  if(choice&&choice.outcome==='accepted')toast('Installing Nobi Chat...');
+  _installPrompt=null;return}
+ const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+ openSheet('<h3>Install Nobi Chat</h3><p style="color:var(--muted);font-size:14px;line-height:1.65">'
+  +(ios?'In Safari, tap the <b>Share</b> button, then <b>Add to Home Screen</b>.'
+       :'Open the browser menu and tap <b>Install app</b> or <b>Add to Home screen</b>.')
+  +'</p><p style="color:var(--muted);font-size:13.5px;line-height:1.6">Installed, Nobi Chat opens full screen, the app shell works offline, and push notifications can reach you when the app is closed.</p>')}
+let _swReg=null;
+async function registerSW(){
+ if(!('serviceWorker'in navigator))return null;
+ try{_swReg=await navigator.serviceWorker.register('/sw.js',{scope:'/'});
+  navigator.serviceWorker.addEventListener('message',e=>{
+   if(e.data&&e.data.type==='open-conv'&&e.data.convId&&S)openConv(e.data.convId)});
+  return _swReg}catch(e){return null}}
+registerSW();
+window.addEventListener('pageshow',e=>{
+ if(e.persisted&&S){curConv=null;replyTo=null;closeSheet();show('scr-inbox');renderInbox()}});
+/* ---------- Web Push ---------- */
+function urlB64ToBytes(str){const pad='='.repeat((4-str.length%4)%4);
+ const b64=(str+pad).replace(/-/g,'+').replace(/_/g,'/');
+ const raw=atob(b64);const out=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out}
+async function currentPushSub(){
+ if(!('serviceWorker'in navigator)||!('PushManager'in window))return null;
+ const reg=_swReg||await registerSW();if(!reg)return null;
+ try{return await reg.pushManager.getSubscription()}catch(e){return null}}
+async function refreshPushToggle(){const btn=$('setPush');if(!btn)return;
+ const sub=await currentPushSub();
+ btn.classList.toggle('on',!!sub);
+ const note=$('pushSub');
+ if(note&&sub)note.textContent='On for this device — alerts even when the app is closed'}
+async function togglePush(){
+ if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window)){
+  toast('Push notifications are not supported in this browser');return}
+ const existing=await currentPushSub();
+ if(existing){
+  const endpoint=existing.endpoint;
+  try{await existing.unsubscribe()}catch(e){}
+  await api('/api/push-unsubscribe',{endpoint});
+  localStorage.nobiPush='0';toast('Push notifications off for this device');
+  refreshPushToggle();renderProfile();return}
+ const perm=await Notification.requestPermission();
+ if(perm!=='granted'){toast('Notification permission denied — allow it in browser settings');return}
+ const reg=_swReg||await registerSW();
+ if(!reg){toast('Service worker could not start — push needs HTTPS');return}
+ const keyRes=await api('/api/push-key');
+ if(!keyRes.ok||!keyRes.publicKey){toast('Push is not ready on the server yet');return}
+ try{
+  const sub=await reg.pushManager.subscribe({userVisibleOnly:true,
+   applicationServerKey:urlB64ToBytes(keyRes.publicKey)});
+  const j=await api('/api/push-subscribe',{subscription:sub.toJSON()});
+  if(j.ok){localStorage.nobiPush='1';localStorage.nobiNotif='1';
+   toast('Push notifications on — you will get alerts when the app is closed')}
+  else{try{await sub.unsubscribe()}catch(e){}toast(j.error||'Push setup failed')}
+ }catch(e){toast('Push setup failed: '+(e.message||e))}
+ refreshPushToggle();renderProfile()}
+/* ---------- Keyboard shortcuts (desktop) ---------- */
+function shortcutsSheet(){
+ openSheet('<h3>Keyboard shortcuts</h3>'
+ +[['Ctrl / Cmd + K','Search chats'],['Alt + 1','Chats'],['Alt + 2','People'],['Alt + 3','Calls'],
+   ['Alt + 4','Profile'],['Alt + N','New message'],['Alt + S','Settings'],
+   ['Enter','Send message'],['Shift + Enter','New line'],['Esc','Close sheet / back from chat'],
+   ['?','This shortcuts list']]
+  .map(([k,v])=>`<div class="set-row"><span class="kbd">${k}</span><div class="mid" style="margin-left:10px">${v}</div></div>`).join(''))}
+document.addEventListener('keydown',e=>{
+ const tag=(e.target&&e.target.tagName)||'';
+ const typing=tag==='INPUT'||tag==='TEXTAREA'||e.target.isContentEditable;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){
+  e.preventDefault();curConv=null;show('scr-inbox');
+  const inp=$('inboxSearch');if(inp){inp.focus();inp.select()}return}
+ if(e.altKey&&!e.ctrlKey&&!e.metaKey){
+  const nav={'1':'inbox','2':'people','3':'calls','4':'profile'};
+  if(nav[e.key]){e.preventDefault();curConv=null;show('scr-'+nav[e.key]);return}
+  if(e.key.toLowerCase()==='n'){e.preventDefault();if(S)newMessage();return}
+  if(e.key.toLowerCase()==='s'){e.preventDefault();if(S)openSettings();return}}
+ if(e.key==='Escape'&&!typing&&curConv&&$('scr-thread').classList.contains('on')
+    &&!$('sheetBg').classList.contains('on')){
+  unlockedChats.delete(curConv);curConv=null;show('scr-inbox');renderInbox();return}
+ if(e.key==='?'&&!typing&&S){e.preventDefault();shortcutsSheet()}});
+
 </script>
 </body></html>
